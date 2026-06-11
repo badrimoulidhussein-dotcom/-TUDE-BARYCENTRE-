@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Étude Barycentre — TUREVOIE</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*,::before,::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#08080a;--ink2:#27272a;--muted:#71717a;--soft:#a1a1aa;
+  --line:#f4f4f5;--line2:#e4e4e7;--bg:#fafafa;--white:#fff;
+  --blue:#2563eb;--green:#059669;--pink:#db2777;--amber:#d97706;
+  --red:#dc2626;--purple:#6d28d9;--teal:#0f766e;--indigo:#4f46e5;
+}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Space Grotesk',sans-serif;background:var(--white);color:var(--ink);display:flex;flex-direction:column}
+
+/* HEADER */
+header{
+  height:72px;padding:0 1.5rem;flex-shrink:0;
+  background:var(--white);border-bottom:1.5px solid var(--line2);
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+}
+.h-pill{
+  height:36px;padding:0 1rem;border-radius:999px;
+  background:linear-gradient(135deg,#4f46e5,#6d28d9);
+  display:flex;align-items:center;
+  font-family:'Space Mono',monospace;font-size:.78rem;font-weight:700;color:white;
+  box-shadow:0 3px 14px rgba(99,102,241,.3);white-space:nowrap;flex-shrink:0;
+}
+.h-brand{display:flex;align-items:center;gap:.85rem}
+.h-title{font-size:1.05rem;font-weight:700;color:var(--ink);letter-spacing:-.02em}
+.h-title em{color:var(--indigo);font-style:normal}
+.h-sub{font-size:.72rem;color:var(--muted);margin-top:.08rem}
+.h-chips{display:flex;gap:.3rem;flex-wrap:wrap;align-items:center}
+.h-sc-btns{display:flex;gap:.45rem;align-items:center}
+.h-scbtn{
+  height:36px;padding:0 1rem;border-radius:9px;
+  font-family:'Space Grotesk',sans-serif;font-size:.76rem;font-weight:600;
+  border:2px solid var(--line2);background:var(--bg);cursor:pointer;
+  display:inline-flex;align-items:center;gap:.4rem;
+  transition:all .2s;color:var(--muted);white-space:nowrap;
+}
+.h-scbtn:hover{background:var(--white);color:var(--ink);border-color:var(--line2);box-shadow:0 2px 8px rgba(0,0,0,.07)}
+.h-scbtn.active{color:white;border-color:transparent;box-shadow:0 3px 12px rgba(0,0,0,.18)}
+#hbtn-s0.active{background:#374151}
+#hbtn-s1.active{background:linear-gradient(135deg,#4f46e5,#6d28d9)}
+#hbtn-s2.active{background:linear-gradient(135deg,#0f766e,#059669)}
+#hbtn-s3.active{background:linear-gradient(135deg,#ea580c,#dc2626)}
+.h-scbtn-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.h-scbtn.active .h-scbtn-dot{background:rgba(255,255,255,.7)}
+.h-scbtn:not(.active) .h-scbtn-dot{background:currentColor}
+.s0-dot:not(.h-scbtn.active .h-scbtn-dot){background:#374151}
+.s1-dot{background:#4f46e5}.s2-dot{background:#0f766e}.s3-dot{background:#ea580c}
+
+/* LAYOUT */
+.wrap{display:grid;grid-template-columns:300px 1fr;flex:1;overflow:hidden;min-height:0}
+
+/* SIDEBAR */
+aside{background:var(--white);border-right:1.5px solid var(--line2);
+      overflow-y:auto;display:flex;flex-direction:column;
+      scrollbar-width:thin;scrollbar-color:var(--line2) transparent;}
+aside::-webkit-scrollbar{width:3px}
+aside::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+
+.sl{padding:.85rem 1.1rem .3rem;font-size:.63rem;font-weight:700;
+    letter-spacing:.09em;text-transform:uppercase;color:var(--soft);
+    display:flex;align-items:center;gap:.5rem;}
+.sl::after{content:'';flex:1;height:1px;background:var(--line)}
+
+/* TABS 3 scénarios */
+/* tabs sidebar supprimés */
+/* tabs sidebar supprimés */
+
+/* BARY CARD */
+.bary-card{
+  margin:0 1.1rem .75rem;border-radius:12px;overflow:hidden;
+  background:linear-gradient(135deg,#312e81,#4f46e5 50%,#818cf8);
+  cursor:pointer;box-shadow:0 4px 18px rgba(79,70,229,.22);
+  transition:transform .2s,box-shadow .2s;
+}
+.bary-card:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(79,70,229,.32)}
+.bary-top{padding:.9rem 1rem;position:relative;overflow:hidden}
+.bary-top::before{content:'';position:absolute;width:120px;height:120px;border-radius:50%;
+  background:rgba(255,255,255,.07);top:-30px;right:-30px;pointer-events:none}
+.bary-eye{font-size:.63rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:rgba(255,255,255,.6);margin-bottom:.35rem;display:flex;align-items:center;gap:.35rem;}
+.bary-pulse{width:7px;height:7px;border-radius:50%;background:#a5b4fc;
+  animation:bpulse 2.5s ease infinite;}
+@keyframes bpulse{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.5);opacity:1}}
+.bary-val{font-family:'Space Mono',monospace;font-size:1.08rem;color:white;line-height:1.7}
+.bary-bottom{padding:.6rem 1rem;display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;
+  border-top:1px solid rgba(255,255,255,.12);}
+.bmet{text-align:center;padding:.25rem 0;border-right:1px solid rgba(255,255,255,.12)}
+.bmet:last-child{border-right:none}
+.bmet .bv{font-family:'Space Mono',monospace;font-size:.92rem;font-weight:700;color:#c7d2fe}
+.bmet .bl{font-size:.65rem;color:rgba(255,255,255,.55);margin-top:.1rem}
+.bary-hint{padding:.45rem 1rem;font-size:.65rem;color:rgba(255,255,255,.5);
+  border-top:1px solid rgba(255,255,255,.1);text-align:center;}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;padding:0 1.1rem .75rem}
+.sc{padding:.65rem .8rem;border-radius:10px;border:1.5px solid var(--line);
+    background:var(--bg);position:relative;overflow:hidden;transition:border-color .15s;}
+.sc:hover{border-color:currentColor}
+.sc::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:currentColor;
+  opacity:.65;border-radius:10px 10px 0 0}
+.sc .sv{font-family:'Space Mono',monospace;font-size:1.45rem;font-weight:700;line-height:1;margin-bottom:.12rem}
+.sc .sl2{font-size:.68rem;color:var(--ink2);font-weight:500}
+.sc .sp{font-size:.65rem;font-weight:600;margin-top:.08rem;opacity:.85}
+
+/* FILTRES */
+.filters{padding:0 1.1rem .75rem;display:flex;flex-direction:column;gap:.22rem}
+.fbt{width:100%;display:flex;align-items:center;gap:.55rem;
+  padding:.5rem .75rem;border-radius:9px;border:1.5px solid var(--line2);
+  background:var(--bg);cursor:pointer;text-align:left;transition:all .18s;position:relative;}
+.fbt::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  border-radius:3px 0 0 3px;background:currentColor;opacity:0;transition:opacity .18s}
+.fbt.on::before{opacity:1}
+.fbt.on{background:var(--white);border-color:currentColor}
+.fbt.off{opacity:.4}
+.fbt:hover{background:var(--white)}
+.fi{width:27px;height:27px;border-radius:7px;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;font-size:.75rem;transition:transform .18s}
+.fbt:hover .fi{transform:scale(1.1)}
+.fbn{display:block;font-size:.78rem;font-weight:700;color:var(--ink)}
+.fbs{display:block;font-size:.66rem;color:var(--muted);margin-top:.04rem}
+.fbr{display:flex;align-items:center;gap:.35rem;flex-shrink:0}
+.fbc{font-size:.63rem;font-weight:700;padding:.09rem .38rem;
+     border-radius:999px;background:var(--line);color:var(--muted)}
+.fbck{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:.65rem;font-weight:900;box-shadow:0 1px 4px rgba(0,0,0,.1);
+  transition:all .18s;flex-shrink:0;}
+.fbt.off .fbck{opacity:0;transform:scale(.3)}
+.fbt.on  .fbck{opacity:1;transform:scale(1)}
+
+/* ELEMENTS LISTE */
+.plist{padding:0 1.1rem .75rem;display:flex;flex-direction:column;gap:.22rem}
+.pitem{display:flex;align-items:center;gap:.5rem;padding:.52rem .75rem;
+  border-radius:9px;border:1.5px solid var(--line);background:var(--bg);
+  cursor:pointer;transition:all .18s;}
+.pitem:hover{border-color:var(--line2);background:var(--white);
+  box-shadow:0 3px 12px rgba(0,0,0,.07);transform:translateX(3px)}
+.pico{width:29px;height:29px;flex-shrink:0;display:flex;align-items:center;
+  justify-content:center;color:white;font-family:'Space Mono',monospace;
+  font-size:.75rem;font-weight:700;}
+.pn{font-size:.78rem;font-weight:700;color:var(--ink)}
+.pt{font-size:.65rem;color:var(--muted);margin-top:.05rem}
+.bnew{font-size:.6rem;font-weight:700;padding:.08rem .38rem;border-radius:999px;
+  background:#fef9c3;color:#854d0e;border:1px solid #fde68a;flex-shrink:0}
+.bhub{font-size:.6rem;font-weight:700;padding:.08rem .38rem;border-radius:999px;
+  background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;flex-shrink:0}
+.busine{font-size:.6rem;font-weight:700;padding:.08rem .38rem;border-radius:999px;
+  background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;flex-shrink:0}
+.bport{font-size:.6rem;font-weight:700;padding:.08rem .38rem;border-radius:999px;
+  background:#e0f2fe;color:#075985;border:1px solid #bae6fd;flex-shrink:0}
+.beu{font-size:.6rem;font-weight:700;padding:.08rem .38rem;border-radius:999px;
+  background:#f0fdf4;color:#15803d;border:1px solid #86efac;flex-shrink:0}
+
+/* LÉGENDE FLUX */
+/* legend CSS remplacé */
+
+/* TABLE */
+.dtbl{margin:0 1.1rem 1rem;border:1.5px solid var(--line);border-radius:10px;
+      overflow:hidden;font-size:.72rem}
+.dtbl table{width:100%;border-collapse:collapse}
+.dtbl thead{background:var(--bg)}
+.dtbl th{padding:.4rem .65rem;font-size:.6rem;font-weight:700;letter-spacing:.08em;
+         text-transform:uppercase;color:var(--soft);border-bottom:1px solid var(--line);text-align:left}
+.dtbl td{padding:.42rem .65rem;border-bottom:1px solid var(--line);color:var(--ink2)}
+.dtbl tr:last-child td{border-bottom:none}
+.dtbl tbody tr:hover td{background:#f5f3ff;cursor:pointer}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:.3rem;vertical-align:middle}
+.div{height:1px;background:var(--line)}
+
+/* MAP */
+#map{width:100%;height:100%;position:relative}
+.leaflet-tooltip{background:white;border:1px solid var(--line2);border-radius:10px;
+  padding:.55rem .8rem;font-family:'Space Grotesk',sans-serif;font-size:.74rem;
+  box-shadow:0 8px 30px rgba(0,0,0,.1);max-width:240px;color:var(--ink);}
+.tt-h{font-weight:700;font-size:.82rem;margin-bottom:.12rem}
+.tt-s{color:var(--muted);font-size:.68rem;margin-bottom:.1rem}
+.tt-d{font-size:.65rem;color:var(--muted);margin-top:.1rem;line-height:1.45}
+.leaflet-attribution-flag{display:none!important}
+
+/* Flux CSS anim */
+.flow-line{stroke-dashoffset:1000;animation:flowAnim 3s linear infinite}
+.flow-fast{animation-duration:1.8s}
+.flow-slow{animation-duration:4.5s}
+.flow-gar{animation-duration:5s}
+@keyframes flowAnim{to{stroke-dashoffset:0}}
+
+/* Map badge */
+.map-badge{position:absolute;top:11px;right:11px;z-index:500;
+  background:rgba(255,255,255,.9);backdrop-filter:blur(10px);
+  border:1.5px solid var(--line2);border-radius:10px;
+  padding:.55rem .85rem;font-size:.7rem;font-weight:500;
+  display:flex;align-items:center;gap:.5rem;
+  box-shadow:0 3px 14px rgba(0,0,0,.07);pointer-events:none;}
+.mbdot{width:8px;height:8px;border-radius:50%;background:var(--indigo);
+  animation:bpulse 2.5s infinite;flex-shrink:0}
+</style>
+</head>
+<body>
+<header>
+  <div class="h-brand">
+    <div class="h-pill">TUREVOIE</div>
+    <div>
+      <div class="h-title">ÉTUDE BARYCENTRE — <em>MS BC2 MOPL</em></div>
+      <div class="h-sub">Réseau distribution France &amp; Europe · 248 points · 3 scénarios logistiques</div>
+    </div>
+  </div>
+  <div class="h-sc-btns">
+    <button class="h-scbtn active" id="hbtn-s0" onclick="setScenario(0)">
+      <span class="h-scbtn-dot s0-dot"></span>S0 — Actuel
+    </button>
+    <button class="h-scbtn" id="hbtn-s1" onclick="setScenario(1)">
+      <span class="h-scbtn-dot s1-dot"></span>S1 — +Orléans
+    </button>
+    <button class="h-scbtn" id="hbtn-s2" onclick="setScenario(2)">
+      <span class="h-scbtn-dot s2-dot"></span>S2 — Hub Tours
+    </button>
+    <button class="h-scbtn" id="hbtn-s3" onclick="setScenario(3)">
+      <span class="h-scbtn-dot s3-dot"></span>S3 — Sochaux
+    </button>
+  </div>
+</header>
+
+<div class="wrap">
+<aside>
+
+  <div class="sl">Centre de gravité pondéré</div>
+  <div class="bary-card" onclick="map.flyTo([45.4989,3.0507],7,{animate:true})">
+    <div class="bary-top">
+      <div class="bary-eye"><span class="bary-pulse"></span>Barycentre global · tous réseaux</div>
+      <div class="bary-val">45.4989° N<br>3.0507° E</div>
+    </div>
+    <div class="bary-bottom">
+      <div class="bmet"><div class="bv">248</div><div class="bl">Points total</div></div>
+      <div class="bmet"><div class="bv">173</div><div class="bl">Avec ventes</div></div>
+      <div class="bmet"><div class="bv">100%</div><div class="bl">Couverture</div></div>
+    </div>
+    <div class="bary-hint">↗ Cliquer pour centrer</div>
+  </div>
+
+  <div class="sl">Réseau en chiffres</div>
+  <div class="stats">
+    <div class="sc" style="color:var(--blue)"><div class="sv">165</div><div class="sl2">Points de vente</div><div class="sp">≈ 46 % ventes</div></div>
+    <div class="sc" style="color:var(--green)"><div class="sv">65</div><div class="sl2">Garages SAV</div><div class="sp">Après-vente</div></div>
+    <div class="sc" style="color:var(--pink)"><div class="sv">4</div><div class="sl2">Filiales</div><div class="sp">≈ 39 % ventes</div></div>
+    <div class="sc" style="color:#7c3aed"><div class="sv">14</div><div class="sl2">Importateurs</div><div class="sp">≈ 15 % ventes</div></div>
+  </div>
+
+  <div class="sl">Filtres réseau</div>
+  <div class="filters">
+    <button class="fbt on" id="fb-pdv" style="color:var(--blue)" onclick="toggleF('Points de vente','fb-pdv','#2563eb')">
+      <div class="fi" style="background:rgba(37,99,235,.1)">🏪</div>
+      <div><span class="fbn">Points de vente</span><span class="fbs">165 concessionnaires</span></div>
+      <div class="fbr"><span class="fbc">165</span><span class="fbck" style="background:#2563eb;color:white">✓</span></div>
+    </button>
+    <button class="fbt on" id="fb-gar" style="color:var(--green)" onclick="toggleF('Garages','fb-gar','#059669')">
+      <div class="fi" style="background:rgba(5,150,105,.1)">🔧</div>
+      <div><span class="fbn">Garages</span><span class="fbs">65 réparateurs SAV</span></div>
+      <div class="fbr"><span class="fbc">65</span><span class="fbck" style="background:#059669;color:white">✓</span></div>
+    </button>
+    <button class="fbt on" id="fb-fil" style="color:var(--pink)" onclick="toggleF('Filiales','fb-fil','#db2777')">
+      <div class="fi" style="background:rgba(219,39,119,.1)">🌍</div>
+      <div><span class="fbn">Filiales Europe</span><span class="fbs">DE · AT · ES · IT</span></div>
+      <div class="fbr"><span class="fbc">4</span><span class="fbck" style="background:#db2777;color:white">✓</span></div>
+    </button>
+    <button class="fbt on" id="fb-imp" style="color:var(--amber)" onclick="toggleF('Importateurs','fb-imp','#7c3aed')">
+      <div class="fi" style="background:rgba(217,119,6,.1)">📦</div>
+      <div><span class="fbn">Importateurs</span><span class="fbs">14 pays · 15 % ventes</span></div>
+      <div class="fbr"><span class="fbc">14</span><span class="fbck" style="background:#7c3aed;color:white">✓</span></div>
+    </button>
+  </div>
+  <div class="div"></div>
+
+  <div class="sl" id="psh">Éléments — S0 Actuel</div>
+  <div class="plist" id="plist"></div>
+  <div class="div"></div>
+
+  <div class="sl">Légende</div>
+  <div style="padding:0 1.1rem .75rem;display:flex;flex-direction:column;gap:.5rem">
+
+    <!-- Sites -->
+    <div style="font-size:.63rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--soft);padding:.2rem 0 .1rem">Sites logistiques</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.3rem">
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <div style="width:22px;height:22px;border-radius:50%;background:#dc2626;display:flex;align-items:center;justify-content:center;font-size:.65rem;flex-shrink:0">🏭</div>
+        <span style="font-size:.69rem;font-weight:600;color:var(--ink)">Usine</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <div style="width:22px;height:22px;border-radius:50%;background:#6d28d9;display:flex;align-items:center;justify-content:center;font-size:.62rem;color:white;font-weight:700;flex-shrink:0">P</div>
+        <span style="font-size:.69rem;font-weight:600;color:var(--ink)">Parking</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <div style="width:22px;height:22px;border-radius:8px;transform:rotate(45deg);background:#0f766e;display:flex;align-items:center;justify-content:center;flex-shrink:0"><span style="transform:rotate(-45deg);color:white;font-size:.5rem;font-weight:700">HUB</span></div>
+        <span style="font-size:.69rem;font-weight:600;color:var(--ink)">Hub Tours</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <div style="width:22px;height:22px;border-radius:6px;background:#0891b2;display:flex;align-items:center;justify-content:center;font-size:.65rem;flex-shrink:0">⚓</div>
+        <span style="font-size:.69rem;font-weight:600;color:var(--ink)">Le Havre</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <div style="width:22px;height:22px;border-radius:6px;background:#ea580c;display:flex;align-items:center;justify-content:center;font-size:.65rem;flex-shrink:0">🏗</div>
+        <span style="font-size:.69rem;font-weight:600;color:var(--ink)">Sochaux (S3)</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <div style="width:22px;height:22px;border-radius:50%;background:#0284c7;display:flex;align-items:center;justify-content:center;font-size:.55rem;color:white;font-weight:700;flex-shrink:0">EU</div>
+        <span style="font-size:.69rem;font-weight:600;color:var(--ink)">Fournisseur EU</span>
+      </div>
+    </div>
+
+    <!-- Points réseau -->
+    <div style="font-size:.63rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--soft);padding:.3rem 0 .1rem">Points réseau</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.3rem">
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <div style="width:14px;height:14px;border-radius:50%;background:#2563eb;flex-shrink:0"></div>
+        <span style="font-size:.69rem;font-weight:600;color:var(--ink)">PdV — VBN 🔵</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <div style="width:14px;height:14px;border-radius:50%;background:#f97316;flex-shrink:0"></div>
+        <span style="font-size:.69rem;font-weight:600;color:var(--ink)">PdV — Orléans 🟠</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <div style="width:14px;height:14px;border-radius:50%;background:#059669;flex-shrink:0"></div>
+        <span style="font-size:.69rem;font-weight:600;color:var(--ink)">Garages SAV</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <div style="width:14px;height:14px;border-radius:50%;background:#db2777;flex-shrink:0"></div>
+        <div style="width:14px;height:14px;border-radius:50%;background:#7c3aed;flex-shrink:0;margin-left:2px"></div>
+        <span style="font-size:.69rem;font-weight:600;color:var(--ink)">Filiales 🩷 · Import. 🟣</span>
+      </div>
+    </div>
+
+    <!-- Flux -->
+    <div style="font-size:.63rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--soft);padding:.3rem 0 .1rem">Flux logistiques</div>
+    <div style="display:flex;flex-direction:column;gap:.25rem">
+      <div style="display:flex;align-items:center;gap:.6rem;padding:.32rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <svg width="28" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,3"/><polygon points="20,0 28,4 20,8" fill="#f59e0b"/></svg>
+        <span style="font-size:.69rem;color:var(--ink)"><b>Matières premières</b> — Havre → Usines <span style="color:var(--muted)">(S0/S1)</span></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.6rem;padding:.32rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <svg width="28" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#0284c7" stroke-width="2" stroke-dasharray="5,4"/><polygon points="20,0 28,4 20,8" fill="#0284c7"/></svg>
+        <span style="font-size:.69rem;color:var(--ink)"><b>Fournisseurs EU</b> → Usines <span style="color:var(--muted)">(S2/S3)</span></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.6rem;padding:.32rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <svg width="28" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#4f46e5" stroke-width="3" stroke-dasharray="7,3"/><polygon points="20,0 28,4 20,8" fill="#4f46e5"/></svg>
+        <span style="font-size:.69rem;color:var(--ink)"><b>Véhicules neufs</b> — Usines → Parkings</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.6rem;padding:.32rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <svg width="28" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#059669" stroke-width="1.5" stroke-dasharray="5,4"/><polygon points="20,0 28,4 20,8" fill="#059669"/></svg>
+        <span style="font-size:.69rem;color:var(--ink)"><b>Pièces réparation</b> → Garages SAV</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.6rem;padding:.32rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <svg width="28" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5,4"/><polygon points="20,0 28,4 20,8" fill="#2563eb"/></svg>
+        <svg width="28" height="8" style="margin-left:-10px"><line x1="0" y1="4" x2="20" y2="4" stroke="#f97316" stroke-width="1.5" stroke-dasharray="5,4"/><polygon points="20,0 28,4 20,8" fill="#f97316"/></svg>
+        <span style="font-size:.69rem;color:var(--ink)"><b>Flux aval PdV</b> — VBN / Orléans</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:.6rem;padding:.32rem .5rem;border-radius:7px;background:var(--bg);border:1px solid var(--line)">
+        <svg width="28" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#db2777" stroke-width="2.5" stroke-dasharray="6,3"/><polygon points="20,0 28,4 20,8" fill="#db2777"/></svg>
+        <svg width="28" height="8" style="margin-left:-10px"><line x1="0" y1="4" x2="20" y2="4" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="6,3"/><polygon points="20,0 28,4 20,8" fill="#7c3aed"/></svg>
+        <span style="font-size:.69rem;color:var(--ink)"><b>Flux aval Filiales</b> 🩷 / <b>Import.</b> 🟣</span>
+      </div>
+    </div>
+
+  </div>
+  <div class="div"></div>
+
+  <div class="sl">Top ventes (% > 0)</div>
+  <div class="dtbl">
+    <table>
+      <thead><tr><th>Ville</th><th>Type</th><th>%</th></tr></thead>
+      <tbody id="dtbody"></tbody>
+    </table>
+  </div>
+
+</aside>
+<div id="map">
+  <div class="map-badge"><span class="mbdot"></span><span id="badge-txt">S0 Actuel — Réseau existant</span></div>
+</div>
+</div>
+
+<script>
+const POINTS  = [{"pays": "France", "ville": "VIRIAT", "entite": "Points de vente", "pct": 0.0035, "la": 46.224, "lo": 5.224, "color": "#2563eb"}, {"pays": "France", "ville": "LAON", "entite": "Points de vente", "pct": 0.0031, "la": 49.564, "lo": 3.624, "color": "#2563eb"}, {"pays": "France", "ville": "FERE EN TARDENOIS", "entite": "Points de vente", "pct": 0.0026, "la": 49.195, "lo": 3.522, "color": "#2563eb"}, {"pays": "France", "ville": "FONTAINE LES VERVINS", "entite": "Points de vente", "pct": 0.0027, "la": 49.849, "lo": 3.898, "color": "#2563eb"}, {"pays": "France", "ville": "BELLERIVE SUR ALLIER", "entite": "Points de vente", "pct": 0.0033, "la": 46.116, "lo": 3.413, "color": "#2563eb"}, {"pays": "France", "ville": "LA ROCHETTE", "entite": "Points de vente", "pct": 0.002, "la": 45.45, "lo": 6.113, "color": "#2563eb"}, {"pays": "France", "ville": "NICE", "entite": "Points de vente", "pct": 0.0033, "la": 43.71, "lo": 7.262, "color": "#2563eb"}, {"pays": "France", "ville": "LE CANNET", "entite": "Points de vente", "pct": 0.0033, "la": 43.577, "lo": 7.021, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT LAURENT DU VAR", "entite": "Points de vente", "pct": 0.0024, "la": 43.664, "lo": 7.178, "color": "#2563eb"}, {"pays": "France", "ville": "COLOMBIER LE VIEUX", "entite": "Points de vente", "pct": 0.0026, "la": 45.072, "lo": 4.742, "color": "#2563eb"}, {"pays": "France", "ville": "CHARLEVILLE MEZIERES", "entite": "Points de vente", "pct": 0.0024, "la": 49.771, "lo": 4.716, "color": "#2563eb"}, {"pays": "France", "ville": "CRENEY PRES TROYES", "entite": "Points de vente", "pct": 0.0038, "la": 48.32, "lo": 4.083, "color": "#2563eb"}, {"pays": "France", "ville": "ROMILLY SUR SEINE", "entite": "Points de vente", "pct": 0.0035, "la": 48.519, "lo": 3.726, "color": "#2563eb"}, {"pays": "France", "ville": "ONET LE CHÂTEAU", "entite": "Points de vente", "pct": 0.0031, "la": 44.366, "lo": 2.581, "color": "#2563eb"}, {"pays": "France", "ville": "CHATEAUNEUF LES MARTIGUES", "entite": "Points de vente", "pct": 0.0026, "la": 43.382, "lo": 5.162, "color": "#2563eb"}, {"pays": "France", "ville": "CABRIES", "entite": "Points de vente", "pct": 0.0019, "la": 43.441, "lo": 5.374, "color": "#2563eb"}, {"pays": "France", "ville": "MARSEILLE", "entite": "Points de vente", "pct": 0.0028, "la": 43.296, "lo": 5.381, "color": "#2563eb"}, {"pays": "France", "ville": "AUBAGNE", "entite": "Points de vente", "pct": 0.0029, "la": 43.293, "lo": 5.571, "color": "#2563eb"}, {"pays": "France", "ville": "CAEN", "entite": "Points de vente", "pct": 0.003, "la": 49.183, "lo": -0.351, "color": "#2563eb"}, {"pays": "France", "ville": "COGNAC", "entite": "Points de vente", "pct": 0.0027, "la": 45.697, "lo": -0.33, "color": "#2563eb"}, {"pays": "France", "ville": "L'ISLE D'ESPAGNAC", "entite": "Points de vente", "pct": 0.0021, "la": 45.657, "lo": 0.197, "color": "#2563eb"}, {"pays": "France", "ville": "SEMUSSAC", "entite": "Points de vente", "pct": 0.0022, "la": 45.552, "lo": -0.895, "color": "#2563eb"}, {"pays": "France", "ville": "AYTRE", "entite": "Points de vente", "pct": 0.0023, "la": 46.131, "lo": -1.097, "color": "#2563eb"}, {"pays": "France", "ville": "LE SUBDRAY", "entite": "Points de vente", "pct": 0.0032, "la": 47.03, "lo": 2.292, "color": "#2563eb"}, {"pays": "France", "ville": "MALEMORT", "entite": "Points de vente", "pct": 0.0033, "la": 45.16, "lo": 1.551, "color": "#2563eb"}, {"pays": "France", "ville": "PORTO VECCHIO", "entite": "Points de vente", "pct": 0.0023, "la": 41.591, "lo": 9.279, "color": "#2563eb"}, {"pays": "France", "ville": "BASTELICACCIA", "entite": "Points de vente", "pct": 0.0025, "la": 41.896, "lo": 8.797, "color": "#2563eb"}, {"pays": "France", "ville": "BUGUGLIA", "entite": "Points de vente", "pct": 0.0024, "la": 41.921, "lo": 9.013, "color": "#2563eb"}, {"pays": "France", "ville": "CHENOVE", "entite": "Points de vente", "pct": 0.0025, "la": 47.283, "lo": 5.023, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT CARNE", "entite": "Points de vente", "pct": 0.0026, "la": 47.516, "lo": -2.059, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT BRIEUC", "entite": "Points de vente", "pct": 0.0031, "la": 48.514, "lo": -2.765, "color": "#2563eb"}, {"pays": "France", "ville": "GUERET", "entite": "Points de vente", "pct": 0.0029, "la": 46.169, "lo": 1.869, "color": "#2563eb"}, {"pays": "France", "ville": "MARSAC SUR L'ISLE", "entite": "Points de vente", "pct": 0.002, "la": 45.204, "lo": 0.62, "color": "#2563eb"}, {"pays": "France", "ville": "BESANCON", "entite": "Points de vente", "pct": 0.0025, "la": 47.247, "lo": 6.021, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT MARCEL LES VALENCE", "entite": "Points de vente", "pct": 0.002, "la": 44.99, "lo": 4.929, "color": "#2563eb"}, {"pays": "France", "ville": "MONTELIMAR", "entite": "Points de vente", "pct": 0.0031, "la": 44.556, "lo": 4.752, "color": "#2563eb"}, {"pays": "France", "ville": "NORMANVILLE", "entite": "Points de vente", "pct": 0.003, "la": 49.065, "lo": 0.783, "color": "#2563eb"}, {"pays": "France", "ville": "BERNAY", "entite": "Points de vente", "pct": 0.0033, "la": 49.087, "lo": 0.598, "color": "#2563eb"}, {"pays": "France", "ville": "LUISANT", "entite": "Points de vente", "pct": 0.0022, "la": 48.44, "lo": 1.453, "color": "#2563eb"}, {"pays": "France", "ville": "BREST", "entite": "Points de vente", "pct": 0.003, "la": 48.39, "lo": -4.486, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT MARTIN DES CHAMPS", "entite": "Points de vente", "pct": 0.0023, "la": 48.437, "lo": -4.001, "color": "#2563eb"}, {"pays": "France", "ville": "CAISSARGUES", "entite": "Points de vente", "pct": 0.0031, "la": 43.798, "lo": 4.381, "color": "#2563eb"}, {"pays": "France", "ville": "TOULOUSE", "entite": "Points de vente", "pct": 0.0033, "la": 43.605, "lo": 1.444, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT GAUDENS", "entite": "Points de vente", "pct": 0.0036, "la": 43.111, "lo": 0.723, "color": "#2563eb"}, {"pays": "France", "ville": "GONDRIN", "entite": "Points de vente", "pct": 0.0038, "la": 43.876, "lo": 0.241, "color": "#2563eb"}, {"pays": "France", "ville": "MERIGNAC", "entite": "Points de vente", "pct": 0.0033, "la": 44.833, "lo": -0.644, "color": "#2563eb"}, {"pays": "France", "ville": "LIBOURNE", "entite": "Points de vente", "pct": 0.0041, "la": 44.919, "lo": -0.242, "color": "#2563eb"}, {"pays": "France", "ville": "AUDENGE", "entite": "Points de vente", "pct": 0.0025, "la": 44.681, "lo": -1.014, "color": "#2563eb"}, {"pays": "France", "ville": "MAUGUIO", "entite": "Points de vente", "pct": 0.0032, "la": 43.615, "lo": 3.991, "color": "#2563eb"}, {"pays": "France", "ville": "VILLENEUVE LES BEZIERS", "entite": "Points de vente", "pct": 0.0028, "la": 43.33, "lo": 3.235, "color": "#2563eb"}, {"pays": "France", "ville": "BRECE", "entite": "Points de vente", "pct": 0.0027, "la": 48.111, "lo": -0.988, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT MAUR", "entite": "Points de vente", "pct": 0.003, "la": 46.799, "lo": 1.644, "color": "#2563eb"}, {"pays": "France", "ville": "CHAMBRAY LES TOURS", "entite": "Points de vente", "pct": 0.0028, "la": 47.34, "lo": 0.706, "color": "#2563eb"}, {"pays": "France", "ville": "CHAMBRAY LES TOURS", "entite": "Points de vente", "pct": 0.0031, "la": 47.34, "lo": 0.706, "color": "#2563eb"}, {"pays": "France", "ville": "BOURGOIN JALLIEU", "entite": "Points de vente", "pct": 0.002, "la": 45.584, "lo": 5.275, "color": "#2563eb"}, {"pays": "France", "ville": "CHASSE SUR RHONE", "entite": "Points de vente", "pct": 0.0022, "la": 45.562, "lo": 4.819, "color": "#2563eb"}, {"pays": "France", "ville": "LONS LE SAUNIER", "entite": "Points de vente", "pct": 0.0027, "la": 46.674, "lo": 5.551, "color": "#2563eb"}, {"pays": "France", "ville": "MORCENX", "entite": "Points de vente", "pct": 0.003, "la": 44.044, "lo": -0.89, "color": "#2563eb"}, {"pays": "France", "ville": "MIMIZAN", "entite": "Points de vente", "pct": 0.0024, "la": 44.202, "lo": -1.231, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT VINCENT DE PAUL", "entite": "Points de vente", "pct": 0.0024, "la": 43.788, "lo": -0.688, "color": "#2563eb"}, {"pays": "France", "ville": "BLOIS", "entite": "Points de vente", "pct": 0.0022, "la": 47.586, "lo": 1.336, "color": "#2563eb"}, {"pays": "France", "ville": "BLOIS", "entite": "Points de vente", "pct": 0.0032, "la": 47.586, "lo": 1.336, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT ETIENNE", "entite": "Points de vente", "pct": 0.0026, "la": 45.434, "lo": 4.39, "color": "#2563eb"}, {"pays": "France", "ville": "VETRE SUR ANZON", "entite": "Points de vente", "pct": 0.0032, "la": 46.167, "lo": 3.884, "color": "#2563eb"}, {"pays": "France", "ville": "PUY EN VELAY", "entite": "Points de vente", "pct": 0.0035, "la": 45.043, "lo": 3.886, "color": "#2563eb"}, {"pays": "France", "ville": "LANTRIAC", "entite": "Points de vente", "pct": 0.0018, "la": 45.087, "lo": 3.971, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT HERBLAIN", "entite": "Points de vente", "pct": 0.0029, "la": 47.217, "lo": -1.647, "color": "#2563eb"}, {"pays": "France", "ville": "BLAIN", "entite": "Points de vente", "pct": 0.0024, "la": 47.474, "lo": -1.766, "color": "#2563eb"}, {"pays": "France", "ville": "OLIVET", "entite": "Points de vente", "pct": 0.0025, "la": 47.86, "lo": 1.906, "color": "#2563eb"}, {"pays": "France", "ville": "AMILLY", "entite": "Points de vente", "pct": 0.0027, "la": 47.988, "lo": 2.772, "color": "#2563eb"}, {"pays": "France", "ville": "PITHIVIERS", "entite": "Points de vente", "pct": 0.0026, "la": 48.175, "lo": 2.252, "color": "#2563eb"}, {"pays": "France", "ville": "PUJOLS", "entite": "Points de vente", "pct": 0.0029, "la": 44.463, "lo": 0.605, "color": "#2563eb"}, {"pays": "France", "ville": "LE PUY SAINT BONNET", "entite": "Points de vente", "pct": 0.0032, "la": 46.97, "lo": -0.817, "color": "#2563eb"}, {"pays": "France", "ville": "LES PONTS DE CE", "entite": "Points de vente", "pct": 0.0031, "la": 47.424, "lo": -0.529, "color": "#2563eb"}, {"pays": "France", "ville": "BREHAL", "entite": "Points de vente", "pct": 0.003, "la": 48.895, "lo": -1.516, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT HILAIRE DU HARCOUET", "entite": "Points de vente", "pct": 0.0026, "la": 48.577, "lo": -1.088, "color": "#2563eb"}, {"pays": "France", "ville": "PONTORSON", "entite": "Points de vente", "pct": 0.0028, "la": 48.551, "lo": -1.505, "color": "#2563eb"}, {"pays": "France", "ville": "VALOGNES", "entite": "Points de vente", "pct": 0.0023, "la": 49.507, "lo": -1.472, "color": "#2563eb"}, {"pays": "France", "ville": "BRIX", "entite": "Points de vente", "pct": 0.0038, "la": 49.558, "lo": -1.559, "color": "#2563eb"}, {"pays": "France", "ville": "CORMONTREUIL", "entite": "Points de vente", "pct": 0.002, "la": 49.22, "lo": 4.069, "color": "#2563eb"}, {"pays": "France", "ville": "VITRY LE FRANCOIS", "entite": "Points de vente", "pct": 0.0031, "la": 48.725, "lo": 4.585, "color": "#2563eb"}, {"pays": "France", "ville": "GUYONVELLE", "entite": "Points de vente", "pct": 0.0025, "la": 47.837, "lo": 5.718, "color": "#2563eb"}, {"pays": "France", "ville": "LAVAL", "entite": "Points de vente", "pct": 0.0023, "la": 48.073, "lo": -0.769, "color": "#2563eb"}, {"pays": "France", "ville": "CHAMPIGNEULLES", "entite": "Points de vente", "pct": 0.0026, "la": 48.737, "lo": 6.167, "color": "#2563eb"}, {"pays": "France", "ville": "ESSEY LES NANCY", "entite": "Points de vente", "pct": 0.0029, "la": 48.709, "lo": 6.244, "color": "#2563eb"}, {"pays": "France", "ville": "VANNES", "entite": "Points de vente", "pct": 0.003, "la": 47.658, "lo": -2.762, "color": "#2563eb"}, {"pays": "France", "ville": "KERGAL", "entite": "Points de vente", "pct": 0.003, "la": 47.78, "lo": -3.127, "color": "#2563eb"}, {"pays": "France", "ville": "NOYAL PONTIVY", "entite": "Points de vente", "pct": 0.0031, "la": 48.033, "lo": -2.974, "color": "#2563eb"}, {"pays": "France", "ville": "ROSBRUCK", "entite": "Points de vente", "pct": 0.002, "la": 49.165, "lo": 6.879, "color": "#2563eb"}, {"pays": "France", "ville": "MAIZIERES LES METZ", "entite": "Points de vente", "pct": 0.0031, "la": 49.224, "lo": 6.156, "color": "#2563eb"}, {"pays": "France", "ville": "NEVERS", "entite": "Points de vente", "pct": 0.0026, "la": 46.99, "lo": 3.157, "color": "#2563eb"}, {"pays": "France", "ville": "VARZY", "entite": "Points de vente", "pct": 0.0028, "la": 47.359, "lo": 3.386, "color": "#2563eb"}, {"pays": "France", "ville": "LOUVROIL", "entite": "Points de vente", "pct": 0.0026, "la": 50.285, "lo": 3.995, "color": "#2563eb"}, {"pays": "France", "ville": "FACHES THUMESNIL", "entite": "Points de vente", "pct": 0.0027, "la": 50.589, "lo": 3.065, "color": "#2563eb"}, {"pays": "France", "ville": "VALENCIENNES", "entite": "Points de vente", "pct": 0.0018, "la": 50.358, "lo": 3.524, "color": "#2563eb"}, {"pays": "France", "ville": "GUESNAIN", "entite": "Points de vente", "pct": 0.0025, "la": 50.347, "lo": 3.259, "color": "#2563eb"}, {"pays": "France", "ville": "DUNKERQUE", "entite": "Points de vente", "pct": 0.0024, "la": 51.036, "lo": 2.377, "color": "#2563eb"}, {"pays": "France", "ville": "BEAUVAIS", "entite": "Points de vente", "pct": 0.0035, "la": 49.43, "lo": 2.08, "color": "#2563eb"}, {"pays": "France", "ville": "BEAUVAIS", "entite": "Points de vente", "pct": 0.0029, "la": 49.43, "lo": 2.08, "color": "#2563eb"}, {"pays": "France", "ville": "LAIGNEVILLE", "entite": "Points de vente", "pct": 0.0026, "la": 49.293, "lo": 2.455, "color": "#2563eb"}, {"pays": "France", "ville": "JAUX", "entite": "Points de vente", "pct": 0.0022, "la": 49.378, "lo": 2.771, "color": "#2563eb"}, {"pays": "France", "ville": "MORTAGNE AU PERCHE", "entite": "Points de vente", "pct": 0.0029, "la": 48.523, "lo": 0.548, "color": "#2563eb"}, {"pays": "France", "ville": "ALENCON", "entite": "Points de vente", "pct": 0.0026, "la": 48.431, "lo": 0.093, "color": "#2563eb"}, {"pays": "France", "ville": "ARRAS", "entite": "Points de vente", "pct": 0.0023, "la": 50.292, "lo": 2.781, "color": "#2563eb"}, {"pays": "France", "ville": "SALLAUMINES", "entite": "Points de vente", "pct": 0.0028, "la": 50.416, "lo": 2.86, "color": "#2563eb"}, {"pays": "France", "ville": "HENIN BEAUMONT", "entite": "Points de vente", "pct": 0.0033, "la": 50.422, "lo": 2.947, "color": "#2563eb"}, {"pays": "France", "ville": "BRUAY LA BUISSIERE", "entite": "Points de vente", "pct": 0.0031, "la": 50.483, "lo": 2.544, "color": "#2563eb"}, {"pays": "France", "ville": "THIERS", "entite": "Points de vente", "pct": 0.0029, "la": 45.858, "lo": 3.548, "color": "#2563eb"}, {"pays": "France", "ville": "BAYONNE", "entite": "Points de vente", "pct": 0.003, "la": 43.493, "lo": -1.474, "color": "#2563eb"}, {"pays": "France", "ville": "ANGLET", "entite": "Points de vente", "pct": 0.0029, "la": 43.481, "lo": -1.519, "color": "#2563eb"}, {"pays": "France", "ville": "PUYOO", "entite": "Points de vente", "pct": 0.0029, "la": 43.53, "lo": -0.907, "color": "#2563eb"}, {"pays": "France", "ville": "ODOS", "entite": "Points de vente", "pct": 0.0024, "la": 43.172, "lo": 0.148, "color": "#2563eb"}, {"pays": "France", "ville": "PERPIGNAN", "entite": "Points de vente", "pct": 0.0026, "la": 42.698, "lo": 2.895, "color": "#2563eb"}, {"pays": "France", "ville": "SOUFFELWEYERSHEIM", "entite": "Points de vente", "pct": 0.0024, "la": 48.651, "lo": 7.742, "color": "#2563eb"}, {"pays": "France", "ville": "COLMAR", "entite": "Points de vente", "pct": 0.0031, "la": 48.077, "lo": 7.356, "color": "#2563eb"}, {"pays": "France", "ville": "ILLZACH", "entite": "Points de vente", "pct": 0.0017, "la": 47.771, "lo": 7.356, "color": "#2563eb"}, {"pays": "France", "ville": "LYON", "entite": "Points de vente", "pct": 0.0017, "la": 45.75, "lo": 4.845, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT FONS", "entite": "Points de vente", "pct": 0.0025, "la": 45.71, "lo": 4.853, "color": "#2563eb"}, {"pays": "France", "ville": "VILLEFRANCHE SUR SAONE", "entite": "Points de vente", "pct": 0.003, "la": 45.99, "lo": 4.723, "color": "#2563eb"}, {"pays": "France", "ville": "LURE", "entite": "Points de vente", "pct": 0.0027, "la": 47.682, "lo": 6.497, "color": "#2563eb"}, {"pays": "France", "ville": "CHALON SUR SAONE", "entite": "Points de vente", "pct": 0.0026, "la": 46.781, "lo": 4.853, "color": "#2563eb"}, {"pays": "France", "ville": "MACON", "entite": "Points de vente", "pct": 0.0026, "la": 46.307, "lo": 4.828, "color": "#2563eb"}, {"pays": "France", "ville": "SARGE LES LE MANS", "entite": "Points de vente", "pct": 0.0036, "la": 48.074, "lo": 0.184, "color": "#2563eb"}, {"pays": "France", "ville": "MEZERAY", "entite": "Points de vente", "pct": 0.0029, "la": 47.79, "lo": 0.049, "color": "#2563eb"}, {"pays": "France", "ville": "VOLGANS", "entite": "Points de vente", "pct": 0.0022, "la": 45.68, "lo": 5.882, "color": "#2563eb"}, {"pays": "France", "ville": "CAUDEBEC LES ELBEUF", "entite": "Points de vente", "pct": 0.0022, "la": 49.277, "lo": 1.027, "color": "#2563eb"}, {"pays": "France", "ville": "BARENTIN", "entite": "Points de vente", "pct": 0.0027, "la": 49.545, "lo": 0.953, "color": "#2563eb"}, {"pays": "France", "ville": "VERT SAINT DENIS", "entite": "Points de vente", "pct": 0.0032, "la": 48.539, "lo": 2.665, "color": "#2563eb"}, {"pays": "France", "ville": "CANNES ECLUSE", "entite": "Points de vente", "pct": 0.0024, "la": 48.352, "lo": 2.968, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT PIERRE LES NEMOURS", "entite": "Points de vente", "pct": 0.0031, "la": 48.266, "lo": 2.694, "color": "#2563eb"}, {"pays": "France", "ville": "PROVINS", "entite": "Points de vente", "pct": 0.0027, "la": 48.559, "lo": 3.298, "color": "#2563eb"}, {"pays": "France", "ville": "MANTES LA VILLE", "entite": "Points de vente", "pct": 0.0024, "la": 48.979, "lo": 1.704, "color": "#2563eb"}, {"pays": "France", "ville": "NIORT", "entite": "Points de vente", "pct": 0.0027, "la": 46.324, "lo": -0.462, "color": "#2563eb"}, {"pays": "France", "ville": "LA MOTHE SAINT HERAY", "entite": "Points de vente", "pct": 0.0032, "la": 46.357, "lo": -0.23, "color": "#2563eb"}, {"pays": "France", "ville": "BRESSUIRE", "entite": "Points de vente", "pct": 0.0029, "la": 46.84, "lo": -0.491, "color": "#2563eb"}, {"pays": "France", "ville": "ROYE", "entite": "Points de vente", "pct": 0.0029, "la": 49.698, "lo": 2.799, "color": "#2563eb"}, {"pays": "France", "ville": "AMIENS", "entite": "Points de vente", "pct": 0.0019, "la": 49.895, "lo": 2.302, "color": "#2563eb"}, {"pays": "France", "ville": "ABBEVILLE", "entite": "Points de vente", "pct": 0.0028, "la": 50.105, "lo": 1.835, "color": "#2563eb"}, {"pays": "France", "ville": "LE BOISLE", "entite": "Points de vente", "pct": 0.0029, "la": 50.238, "lo": 1.84, "color": "#2563eb"}, {"pays": "France", "ville": "ALBI", "entite": "Points de vente", "pct": 0.0033, "la": 43.93, "lo": 2.148, "color": "#2563eb"}, {"pays": "France", "ville": "MONTAUBAN", "entite": "Points de vente", "pct": 0.0033, "la": 44.018, "lo": 1.354, "color": "#2563eb"}, {"pays": "France", "ville": "SIX FOURS LES PLAGES", "entite": "Points de vente", "pct": 0.0036, "la": 43.098, "lo": 5.82, "color": "#2563eb"}, {"pays": "France", "ville": "LA GARDE", "entite": "Points de vente", "pct": 0.0024, "la": 43.124, "lo": 6.01, "color": "#2563eb"}, {"pays": "France", "ville": "LE PRADET", "entite": "Points de vente", "pct": 0.0031, "la": 43.107, "lo": 6.021, "color": "#2563eb"}, {"pays": "France", "ville": "VEDENE", "entite": "Points de vente", "pct": 0.0035, "la": 43.967, "lo": 4.908, "color": "#2563eb"}, {"pays": "France", "ville": "LA TOUR D'AIGUES", "entite": "Points de vente", "pct": 0.0039, "la": 43.729, "lo": 5.546, "color": "#2563eb"}, {"pays": "France", "ville": "BOLLENE", "entite": "Points de vente", "pct": 0.0024, "la": 44.279, "lo": 4.749, "color": "#2563eb"}, {"pays": "France", "ville": "NESMY", "entite": "Points de vente", "pct": 0.0028, "la": 46.642, "lo": -1.396, "color": "#2563eb"}, {"pays": "France", "ville": "CHALLANS", "entite": "Points de vente", "pct": 0.0027, "la": 46.847, "lo": -1.877, "color": "#2563eb"}, {"pays": "France", "ville": "FONTENAY LE COMTE", "entite": "Points de vente", "pct": 0.0034, "la": 46.466, "lo": -0.808, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT MARTIN LA PALLU", "entite": "Points de vente", "pct": 0.0029, "la": 46.8, "lo": 0.049, "color": "#2563eb"}, {"pays": "France", "ville": "CHATELLERAULT", "entite": "Points de vente", "pct": 0.0032, "la": 46.818, "lo": 0.546, "color": "#2563eb"}, {"pays": "France", "ville": "LIMOGES", "entite": "Points de vente", "pct": 0.0031, "la": 45.834, "lo": 1.261, "color": "#2563eb"}, {"pays": "France", "ville": "CHAVELOT", "entite": "Points de vente", "pct": 0.0032, "la": 48.205, "lo": 6.448, "color": "#2563eb"}, {"pays": "France", "ville": "SAINT DIE DES VOSGES", "entite": "Points de vente", "pct": 0.002, "la": 48.284, "lo": 6.949, "color": "#2563eb"}, {"pays": "France", "ville": "AUXERRE", "entite": "Points de vente", "pct": 0.0031, "la": 47.799, "lo": 3.567, "color": "#2563eb"}, {"pays": "France", "ville": "SENS", "entite": "Points de vente", "pct": 0.0036, "la": 48.2, "lo": 3.284, "color": "#2563eb"}, {"pays": "France", "ville": "TREVENANS", "entite": "Points de vente", "pct": 0.0025, "la": 47.639, "lo": 6.899, "color": "#2563eb"}, {"pays": "France", "ville": "SAINTE GENEVIEVE DES BOIS", "entite": "Points de vente", "pct": 0.0031, "la": 48.646, "lo": 2.346, "color": "#2563eb"}, {"pays": "France", "ville": "MASSY", "entite": "Points de vente", "pct": 0.0027, "la": 48.728, "lo": 2.271, "color": "#2563eb"}, {"pays": "France", "ville": "SURESNES", "entite": "Points de vente", "pct": 0.0025, "la": 48.87, "lo": 2.226, "color": "#2563eb"}, {"pays": "France", "ville": "BOISSY SAINT LEGER", "entite": "Points de vente", "pct": 0.0031, "la": 48.753, "lo": 2.516, "color": "#2563eb"}, {"pays": "France", "ville": "MAISON ALFORT", "entite": "Points de vente", "pct": 0.0032, "la": 48.806, "lo": 2.436, "color": "#2563eb"}, {"pays": "France", "ville": "IVRY SUR SEINE", "entite": "Points de vente", "pct": 0.0031, "la": 48.811, "lo": 2.383, "color": "#2563eb"}, {"pays": "France", "ville": "ERMONT", "entite": "Points de vente", "pct": 0.002, "la": 49.018, "lo": 2.257, "color": "#2563eb"}, {"pays": "France", "ville": "VENCE", "entite": "Garages", "pct": 0.0, "la": 43.722, "lo": 7.11, "color": "#059669"}, {"pays": "France", "ville": "PAMIERS", "entite": "Garages", "pct": 0.0, "la": 43.117, "lo": 1.608, "color": "#059669"}, {"pays": "France", "ville": "CRENEY PRES TROYES", "entite": "Garages", "pct": 0.0, "la": 48.32, "lo": 4.083, "color": "#059669"}, {"pays": "France", "ville": "CASTELNAUDARY", "entite": "Garages", "pct": 0.0, "la": 43.319, "lo": 1.952, "color": "#059669"}, {"pays": "France", "ville": "MARSEILLE", "entite": "Garages", "pct": 0.0, "la": 43.296, "lo": 5.381, "color": "#059669"}, {"pays": "France", "ville": "COGNAC", "entite": "Garages", "pct": 0.0, "la": 45.697, "lo": -0.33, "color": "#059669"}, {"pays": "France", "ville": "L'ISLE D'ESPAGNAC", "entite": "Garages", "pct": 0.0, "la": 45.657, "lo": 0.197, "color": "#059669"}, {"pays": "France", "ville": "SEMUSSAC", "entite": "Garages", "pct": 0.0, "la": 45.552, "lo": -0.895, "color": "#059669"}, {"pays": "France", "ville": "AYTRE", "entite": "Garages", "pct": 0.0, "la": 46.131, "lo": -1.097, "color": "#059669"}, {"pays": "France", "ville": "SAINT GERMAIN DU PUY", "entite": "Garages", "pct": 0.0, "la": 47.109, "lo": 2.508, "color": "#059669"}, {"pays": "France", "ville": "VIERZON", "entite": "Garages", "pct": 0.0, "la": 47.222, "lo": 2.069, "color": "#059669"}, {"pays": "France", "ville": "ORVAL", "entite": "Garages", "pct": 0.0, "la": 47.165, "lo": 2.035, "color": "#059669"}, {"pays": "France", "ville": "AJACCIO", "entite": "Garages", "pct": 0.0, "la": 41.926, "lo": 8.737, "color": "#059669"}, {"pays": "France", "ville": "BROONS", "entite": "Garages", "pct": 0.0, "la": 48.319, "lo": -2.26, "color": "#059669"}, {"pays": "France", "ville": "NORMANVILLE", "entite": "Garages", "pct": 0.0, "la": 49.065, "lo": 0.783, "color": "#059669"}, {"pays": "France", "ville": "CHARTRES", "entite": "Garages", "pct": 0.0, "la": 48.447, "lo": 1.489, "color": "#059669"}, {"pays": "France", "ville": "PONT L'AIBE", "entite": "Garages", "pct": 0.0, "la": 48.057, "lo": -3.972, "color": "#059669"}, {"pays": "France", "ville": "RIEC SUR BELON", "entite": "Garages", "pct": 0.0, "la": 47.858, "lo": -3.715, "color": "#059669"}, {"pays": "France", "ville": "PLONEVEZ PORZAY", "entite": "Garages", "pct": 0.0, "la": 48.095, "lo": -4.165, "color": "#059669"}, {"pays": "France", "ville": "AUZEVILLE TOLOSANE", "entite": "Garages", "pct": 0.0, "la": 43.537, "lo": 1.524, "color": "#059669"}, {"pays": "France", "ville": "TOULOUSE", "entite": "Garages", "pct": 0.0, "la": 43.605, "lo": 1.444, "color": "#059669"}, {"pays": "France", "ville": "SAINT GAUDENS", "entite": "Garages", "pct": 0.0, "la": 43.111, "lo": 0.723, "color": "#059669"}, {"pays": "France", "ville": "PAVIE", "entite": "Garages", "pct": 0.0, "la": 43.608, "lo": 0.593, "color": "#059669"}, {"pays": "France", "ville": "MERIGNAC", "entite": "Garages", "pct": 0.0, "la": 44.833, "lo": -0.644, "color": "#059669"}, {"pays": "France", "ville": "LIBOURNE", "entite": "Garages", "pct": 0.0, "la": 44.919, "lo": -0.242, "color": "#059669"}, {"pays": "France", "ville": "BRECE", "entite": "Garages", "pct": 0.0, "la": 48.111, "lo": -0.988, "color": "#059669"}, {"pays": "France", "ville": "MONTIERCHAUME", "entite": "Garages", "pct": 0.0, "la": 46.907, "lo": 1.657, "color": "#059669"}, {"pays": "France", "ville": "SAINT MAUR", "entite": "Garages", "pct": 0.0, "la": 46.799, "lo": 1.644, "color": "#059669"}, {"pays": "France", "ville": "MONTLOUIS SUR LOIRE", "entite": "Garages", "pct": 0.0, "la": 47.389, "lo": 0.825, "color": "#059669"}, {"pays": "France", "ville": "METTRAY", "entite": "Garages", "pct": 0.0, "la": 47.456, "lo": 0.668, "color": "#059669"}, {"pays": "France", "ville": "LONS LE SAUNIER", "entite": "Garages", "pct": 0.0, "la": 46.674, "lo": 5.551, "color": "#059669"}, {"pays": "France", "ville": "YZOSSE", "entite": "Garages", "pct": 0.0, "la": 43.721, "lo": -0.849, "color": "#059669"}, {"pays": "France", "ville": "SAINT PAUL LES DAX", "entite": "Garages", "pct": 0.0, "la": 43.731, "lo": -1.055, "color": "#059669"}, {"pays": "France", "ville": "MONTHOU SUR CHER", "entite": "Garages", "pct": 0.0, "la": 47.327, "lo": 1.247, "color": "#059669"}, {"pays": "France", "ville": "ROMORANTIN", "entite": "Garages", "pct": 0.0, "la": 47.365, "lo": 1.748, "color": "#059669"}, {"pays": "France", "ville": "NAVEIL", "entite": "Garages", "pct": 0.0, "la": 47.78, "lo": 0.855, "color": "#059669"}, {"pays": "France", "ville": "SAINT GILDAS DES BOIS", "entite": "Garages", "pct": 0.0, "la": 47.52, "lo": -2.009, "color": "#059669"}, {"pays": "France", "ville": "SAINT GILDAS DES BOIS", "entite": "Garages", "pct": 0.0, "la": 47.52, "lo": -2.009, "color": "#059669"}, {"pays": "France", "ville": "ORLEANS", "entite": "Garages", "pct": 0.0, "la": 47.903, "lo": 1.909, "color": "#059669"}, {"pays": "France", "ville": "SAINT JEAN DE LA RUELLE", "entite": "Garages", "pct": 0.0, "la": 47.916, "lo": 1.876, "color": "#059669"}, {"pays": "France", "ville": "GIEN", "entite": "Garages", "pct": 0.0, "la": 47.69, "lo": 2.63, "color": "#059669"}, {"pays": "France", "ville": "AUXY", "entite": "Garages", "pct": 0.0, "la": 48.039, "lo": 2.498, "color": "#059669"}, {"pays": "France", "ville": "LES PONTS DE CE", "entite": "Garages", "pct": 0.0, "la": 47.424, "lo": -0.529, "color": "#059669"}, {"pays": "France", "ville": "FACHES THUMESNIL", "entite": "Garages", "pct": 0.0, "la": 50.589, "lo": 3.065, "color": "#059669"}, {"pays": "France", "ville": "DUNKERQUE", "entite": "Garages", "pct": 0.0, "la": 51.036, "lo": 2.377, "color": "#059669"}, {"pays": "France", "ville": "CREIL", "entite": "Garages", "pct": 0.0, "la": 49.261, "lo": 2.48, "color": "#059669"}, {"pays": "France", "ville": "MORTAGNE AU PERCHE", "entite": "Garages", "pct": 0.0, "la": 48.523, "lo": 0.548, "color": "#059669"}, {"pays": "France", "ville": "ALENCON", "entite": "Garages", "pct": 0.0, "la": 48.431, "lo": 0.093, "color": "#059669"}, {"pays": "France", "ville": "LEMPDES", "entite": "Garages", "pct": 0.0, "la": 45.773, "lo": 3.197, "color": "#059669"}, {"pays": "France", "ville": "LONS", "entite": "Garages", "pct": 0.0, "la": 43.489, "lo": -0.425, "color": "#059669"}, {"pays": "France", "ville": "LONS", "entite": "Garages", "pct": 0.0, "la": 43.489, "lo": -0.425, "color": "#059669"}, {"pays": "France", "ville": "LABEYRIE", "entite": "Garages", "pct": 0.0, "la": 43.49, "lo": -0.44, "color": "#059669"}, {"pays": "France", "ville": "IBOS", "entite": "Garages", "pct": 0.0, "la": 43.225, "lo": 0.098, "color": "#059669"}, {"pays": "France", "ville": "SAINT GENIS DES FONTAINES", "entite": "Garages", "pct": 0.0, "la": 42.538, "lo": 2.919, "color": "#059669"}, {"pays": "France", "ville": "MOLSHEIM", "entite": "Garages", "pct": 0.0, "la": 48.539, "lo": 7.491, "color": "#059669"}, {"pays": "France", "ville": "WITTENHEIM", "entite": "Garages", "pct": 0.0, "la": 47.806, "lo": 7.332, "color": "#059669"}, {"pays": "France", "ville": "JETTINGEN", "entite": "Garages", "pct": 0.0, "la": 47.659, "lo": 7.394, "color": "#059669"}, {"pays": "France", "ville": "SARGE LES LE MANS", "entite": "Garages", "pct": 0.0, "la": 48.074, "lo": 0.184, "color": "#059669"}, {"pays": "France", "ville": "BUCHELAY", "entite": "Garages", "pct": 0.0, "la": 48.993, "lo": 1.684, "color": "#059669"}, {"pays": "France", "ville": "BRESSUIRE", "entite": "Garages", "pct": 0.0, "la": 46.84, "lo": -0.491, "color": "#059669"}, {"pays": "France", "ville": "CHALLANS", "entite": "Garages", "pct": 0.0, "la": 46.847, "lo": -1.877, "color": "#059669"}, {"pays": "France", "ville": "FONTENAY LE COMTE", "entite": "Garages", "pct": 0.0, "la": 46.466, "lo": -0.808, "color": "#059669"}, {"pays": "France", "ville": "POITIERS", "entite": "Garages", "pct": 0.0, "la": 46.58, "lo": 0.34, "color": "#059669"}, {"pays": "France", "ville": "TREVENANS", "entite": "Garages", "pct": 0.0, "la": 47.639, "lo": 6.899, "color": "#059669"}, {"pays": "France", "ville": "LIVRY GARGAN", "entite": "Garages", "pct": 0.0, "la": 48.919, "lo": 2.536, "color": "#059669"}, {"pays": "Allemagne", "ville": "Gummersbach", "entite": "Filiales", "pct": 0.02, "la": 51.027, "lo": 7.563, "color": "#db2777"}, {"pays": "Autriche", "ville": "Hart", "entite": "Filiales", "pct": 0.03, "la": 48.203, "lo": 13.074, "color": "#db2777"}, {"pays": "Espagne", "ville": "Valencia", "entite": "Filiales", "pct": 0.17, "la": 39.47, "lo": -0.376, "color": "#db2777"}, {"pays": "Italie", "ville": "Piacenza", "entite": "Filiales", "pct": 0.17, "la": 45.052, "lo": 9.693, "color": "#db2777"}, {"pays": "Belgique", "ville": "Baileux", "entite": "Importateurs", "pct": 0.06, "la": 50.029, "lo": 4.329, "color": "#7c3aed"}, {"pays": "Estonie", "ville": "Eesti", "entite": "Importateurs", "pct": 0.0, "la": 59.437, "lo": 24.754, "color": "#7c3aed"}, {"pays": "Finlande", "ville": "Vantaa", "entite": "Importateurs", "pct": 0.0, "la": 60.294, "lo": 25.04, "color": "#7c3aed"}, {"pays": "Hongrie", "ville": "Erd", "entite": "Importateurs", "pct": 0.0, "la": 47.39, "lo": 18.913, "color": "#7c3aed"}, {"pays": "Lituanie", "ville": "Vilnius", "entite": "Importateurs", "pct": 0.0, "la": 54.687, "lo": 25.28, "color": "#7c3aed"}, {"pays": "Luxembourg", "ville": "Beringern Mersch", "entite": "Importateurs", "pct": 0.0, "la": 49.749, "lo": 6.092, "color": "#7c3aed"}, {"pays": "Norvège", "ville": "Rygge", "entite": "Importateurs", "pct": 0.01, "la": 59.378, "lo": 10.786, "color": "#7c3aed"}, {"pays": "Pays-Bas", "ville": "Amsterdam", "entite": "Importateurs", "pct": 0.0, "la": 52.37, "lo": 4.895, "color": "#7c3aed"}, {"pays": "Pologne", "ville": "Poznan", "entite": "Importateurs", "pct": 0.0, "la": 52.409, "lo": 16.931, "color": "#7c3aed"}, {"pays": "Portugal", "ville": "Porto", "entite": "Importateurs", "pct": 0.06, "la": 41.157, "lo": -8.629, "color": "#7c3aed"}, {"pays": "République Tchèque", "ville": "Pragues", "entite": "Importateurs", "pct": 0.0, "la": 50.075, "lo": 14.438, "color": "#7c3aed"}, {"pays": "Royaume-Uni", "ville": "Oxford", "entite": "Importateurs", "pct": 0.02, "la": 51.752, "lo": -1.258, "color": "#7c3aed"}, {"pays": "Slovaquie", "ville": "Bratislava", "entite": "Importateurs", "pct": 0.0, "la": 48.148, "lo": 17.107, "color": "#7c3aed"}, {"pays": "Suède", "ville": "Stockholm", "entite": "Importateurs", "pct": 0.0, "la": 59.333, "lo": 18.065, "color": "#7c3aed"}];
+const GARAGES = [[43.722, 7.11], [43.117, 1.608], [48.32, 4.083], [43.319, 1.952], [43.296, 5.381], [45.697, -0.33], [45.657, 0.197], [45.552, -0.895], [46.131, -1.097], [47.109, 2.508], [47.222, 2.069], [47.165, 2.035], [41.926, 8.737], [48.319, -2.26], [49.065, 0.783], [48.447, 1.489], [48.057, -3.972], [47.858, -3.715], [48.095, -4.165], [43.537, 1.524], [43.605, 1.444], [43.111, 0.723], [43.608, 0.593], [44.833, -0.644], [44.919, -0.242], [48.111, -0.988], [46.907, 1.657], [46.799, 1.644], [47.389, 0.825], [47.456, 0.668], [46.674, 5.551], [43.721, -0.849], [43.731, -1.055], [47.327, 1.247], [47.365, 1.748], [47.78, 0.855], [47.52, -2.009], [47.52, -2.009], [47.903, 1.909], [47.916, 1.876], [47.69, 2.63], [48.039, 2.498], [47.424, -0.529], [50.589, 3.065], [51.036, 2.377], [49.261, 2.48], [48.523, 0.548], [48.431, 0.093], [45.773, 3.197], [43.489, -0.425], [43.489, -0.425], [43.49, -0.44], [43.225, 0.098], [42.538, 2.919], [48.539, 7.491], [47.806, 7.332], [47.659, 7.394], [48.074, 0.184], [48.993, 1.684], [46.84, -0.491], [46.847, -1.877], [46.466, -0.808], [46.58, 0.34], [47.639, 6.899], [48.919, 2.536]];
+const PDV_VBN = [[43.71, 7.262], [45.584, 5.275], [43.664, 7.178], [41.921, 9.013], [41.591, 9.279], [43.577, 7.021], [41.896, 8.797], [45.71, 4.853], [45.75, 4.845], [45.45, 6.113], [45.68, 5.882], [45.562, 4.819], [43.107, 6.021], [43.124, 6.01], [44.99, 4.929], [43.729, 5.546], [43.098, 5.82], [43.293, 5.571], [45.072, 4.742], [43.441, 5.374], [43.296, 5.381], [44.556, 4.752], [43.382, 5.162], [43.967, 4.908], [46.224, 5.224], [45.99, 4.723], [44.279, 4.749], [45.434, 4.39], [46.307, 4.828], [43.798, 4.381], [46.674, 5.551], [43.615, 3.991], [45.087, 3.971], [47.247, 6.021], [47.771, 7.356], [45.043, 3.886], [47.639, 6.899], [46.781, 4.853], [47.682, 6.497], [48.077, 7.356], [43.33, 3.235], [48.651, 7.742], [48.284, 6.949], [47.283, 5.023], [48.205, 6.448], [42.698, 2.895], [47.837, 5.718], [46.167, 3.884], [45.858, 3.548], [49.165, 6.879], [48.709, 6.244], [48.737, 6.167], [44.366, 2.581], [46.116, 3.413], [49.224, 6.156], [43.93, 2.148], [43.605, 1.444], [43.111, 0.723], [44.018, 1.354], [48.725, 4.585], [43.172, 0.148], [48.32, 4.083], [46.99, 3.157], [47.359, 3.386], [45.16, 1.551], [49.771, 4.716], [43.876, 0.241], [47.799, 3.567], [44.463, 0.605], [43.53, -0.907], [49.22, 4.069], [43.788, -0.688], [48.519, 3.726], [43.493, -1.474], [43.481, -1.519], [44.044, -0.89], [46.169, 1.869], [45.204, 0.62], [49.849, 3.898], [50.285, 3.995], [45.834, 1.261], [44.202, -1.231], [44.833, -0.644]];  // 83 PdV VBN (split équilibré)
+const PDV_ORL = [[48.2, 3.284], [44.919, -0.242], [49.564, 3.624], [49.195, 3.522], [44.681, -1.014], [48.559, 3.298], [50.358, 3.524], [45.657, 0.197], [47.03, 2.292], [48.352, 2.968], [45.697, -0.33], [50.347, 3.259], [45.552, -0.895], [47.988, 2.772], [50.589, 3.065], [46.799, 1.644], [50.422, 2.947], [50.416, 2.86], [49.698, 2.799], [50.292, 2.781], [48.266, 2.694], [49.378, 2.771], [46.131, -1.097], [46.357, -0.23], [46.324, -0.462], [48.539, 2.665], [50.483, 2.544], [46.466, -0.808], [51.036, 2.377], [46.818, 0.546], [48.753, 2.516], [46.8, 0.049], [49.293, 2.455], [46.642, -1.396], [49.895, 2.302], [46.84, -0.491], [48.806, 2.436], [46.847, -1.877], [48.811, 2.383], [46.97, -0.817], [48.646, 2.346], [49.018, 2.257], [48.728, 2.271], [47.217, -1.647], [48.87, 2.226], [50.238, 1.84], [49.43, 2.08], [49.43, 2.08], [50.105, 1.835], [48.175, 2.252], [47.34, 0.706], [47.34, 0.706], [47.474, -1.766], [47.516, -2.059], [47.424, -0.529], [47.658, -2.762], [47.78, -3.127], [48.033, -2.974], [48.39, -4.486], [47.586, 1.336], [47.586, 1.336], [48.437, -4.001], [47.79, 0.049], [48.514, -2.765], [48.111, -0.988], [48.073, -0.769], [48.979, 1.704], [48.551, -1.505], [48.074, 0.184], [48.577, -1.088], [49.545, 0.953], [48.895, -1.516], [49.277, 1.027], [48.431, 0.093], [47.86, 1.906], [49.507, -1.472], [49.558, -1.559], [48.523, 0.548], [49.065, 0.783], [48.44, 1.453], [49.183, -0.351], [49.087, 0.598]];  // 82 PdV Orléans
+const PDV_ALL = [[43.71, 7.262], [45.584, 5.275], [43.664, 7.178], [41.921, 9.013], [41.591, 9.279], [43.577, 7.021], [41.896, 8.797], [45.71, 4.853], [45.75, 4.845], [45.45, 6.113], [45.68, 5.882], [45.562, 4.819], [43.107, 6.021], [43.124, 6.01], [44.99, 4.929], [43.729, 5.546], [43.098, 5.82], [43.293, 5.571], [45.072, 4.742], [43.441, 5.374], [43.296, 5.381], [44.556, 4.752], [43.382, 5.162], [43.967, 4.908], [46.224, 5.224], [45.99, 4.723], [44.279, 4.749], [45.434, 4.39], [46.307, 4.828], [43.798, 4.381], [46.674, 5.551], [43.615, 3.991], [45.087, 3.971], [47.247, 6.021], [47.771, 7.356], [45.043, 3.886], [47.639, 6.899], [46.781, 4.853], [47.682, 6.497], [48.077, 7.356], [43.33, 3.235], [48.651, 7.742], [48.284, 6.949], [47.283, 5.023], [48.205, 6.448], [42.698, 2.895], [47.837, 5.718], [46.167, 3.884], [45.858, 3.548], [49.165, 6.879], [48.709, 6.244], [48.737, 6.167], [44.366, 2.581], [46.116, 3.413], [49.224, 6.156], [43.93, 2.148], [43.605, 1.444], [43.111, 0.723], [44.018, 1.354], [48.725, 4.585], [43.172, 0.148], [48.32, 4.083], [46.99, 3.157], [47.359, 3.386], [45.16, 1.551], [49.771, 4.716], [43.876, 0.241], [47.799, 3.567], [44.463, 0.605], [43.53, -0.907], [49.22, 4.069], [43.788, -0.688], [48.519, 3.726], [43.493, -1.474], [43.481, -1.519], [44.044, -0.89], [46.169, 1.869], [45.204, 0.62], [49.849, 3.898], [50.285, 3.995], [45.834, 1.261], [44.202, -1.231], [44.833, -0.644], [48.2, 3.284], [44.919, -0.242], [49.564, 3.624], [49.195, 3.522], [44.681, -1.014], [48.559, 3.298], [50.358, 3.524], [45.657, 0.197], [47.03, 2.292], [48.352, 2.968], [45.697, -0.33], [50.347, 3.259], [45.552, -0.895], [47.988, 2.772], [50.589, 3.065], [46.799, 1.644], [50.422, 2.947], [50.416, 2.86], [49.698, 2.799], [50.292, 2.781], [48.266, 2.694], [49.378, 2.771], [46.131, -1.097], [46.357, -0.23], [46.324, -0.462], [48.539, 2.665], [50.483, 2.544], [46.466, -0.808], [51.036, 2.377], [46.818, 0.546], [48.753, 2.516], [46.8, 0.049], [49.293, 2.455], [46.642, -1.396], [49.895, 2.302], [46.84, -0.491], [48.806, 2.436], [46.847, -1.877], [48.811, 2.383], [46.97, -0.817], [48.646, 2.346], [49.018, 2.257], [48.728, 2.271], [47.217, -1.647], [48.87, 2.226], [50.238, 1.84], [49.43, 2.08], [49.43, 2.08], [50.105, 1.835], [48.175, 2.252], [47.34, 0.706], [47.34, 0.706], [47.474, -1.766], [47.516, -2.059], [47.424, -0.529], [47.658, -2.762], [47.78, -3.127], [48.033, -2.974], [48.39, -4.486], [47.586, 1.336], [47.586, 1.336], [48.437, -4.001], [47.79, 0.049], [48.514, -2.765], [48.111, -0.988], [48.073, -0.769], [48.979, 1.704], [48.551, -1.505], [48.074, 0.184], [48.577, -1.088], [49.545, 0.953], [48.895, -1.516], [49.277, 1.027], [48.431, 0.093], [47.86, 1.906], [49.507, -1.472], [49.558, -1.559], [48.523, 0.548], [49.065, 0.783], [48.44, 1.453], [49.183, -0.351], [49.087, 0.598]];  // 165 PdV tous
+
+const FOURNISSEURS_EU = [{"nom": "ZF Group", "pays": "Allemagne", "lat": 47.654, "lng": 9.477, "detail": "Mesure / diagnostic / réparation · 2 fourn. · 6% LTL · 3j · EDI · paiement 45j"}, {"nom": "Schaeffler", "pays": "Allemagne", "lat": 49.573, "lng": 10.873, "detail": "4 fournisseurs · 9% FCL · 45j · e-mail · paiement 90j"}, {"nom": "Lear Corporation", "pays": "Pologne", "lat": 52.237, "lng": 21.017, "detail": "2 fournisseurs · 14% habitacle · 22j · EDI · paiement 90j"}, {"nom": "Mahle", "pays": "Allemagne", "lat": 48.783, "lng": 9.183, "detail": "1 fournisseur · 43% poids appro FTL · 3j · e-mail · paiement 60j"}, {"nom": "Habitacle PL", "pays": "Pologne", "lat": 52.406, "lng": 16.925, "detail": "3 fournisseurs Habitacle · LTL · 6j · EDI · paiement 60j"}, {"nom": "FCA / CNSHA", "pays": "Allemagne", "lat": 50.11, "lng": 8.682, "detail": "FCA CNSHA / CNNGB · consolidation origine · FCL · Groupe motopropulseur"}];
+
+const COLORS = {
+  'Points de vente':'#2563eb','Garages':'#059669',
+  'Filiales':'#db2777','Importateurs':'#7c3aed'
+};
+
+/* ════════════════════════════════════════════════════════════
+   SCÉNARIOS
+════════════════════════════════════════════════════════════ */
+const SCENARIOS = {
+  0:{
+    label:'S0 — Actuel',
+    badge:'S0 Actuel — Réseau existant (Villeurbanne seul)',
+    items:[
+      {ville:'Villeurbanne',type:'Parking central',kind:'parking',lat:45.766,lng:4.878,color:'#6d28d9',
+       detail:'Hub distribution actuel · Stock 326/327 vhc · Saturation 100%'},
+      {ville:'Nantes',type:'Usine de production',kind:'usine',lat:47.218,lng:-1.553,color:'#dc2626',
+       detail:'7 559 vhc/an · Takt 2 150 s · TRS 95%'},
+      {ville:'Metz',type:'Usine de production',kind:'usine',lat:49.119,lng:6.177,color:'#dc2626',
+       detail:'8 469 vhc/an · Takt 1 950 s · TRS 95%'},
+      {ville:'Le Havre',type:'Entrepôt sous douane',kind:'port',lat:49.494,lng:0.107,color:'#0891b2',
+       detail:'Import composants CN/US/UK · Export VN · A 3.6'},
+    ]
+  },
+  1:{
+    label:'S1 — +Orléans',
+    badge:'S1 — Ajout Parking Orléans · Split équilibré VBN 83 / ORL 82 PdV',
+    items:[
+      {ville:'Villeurbanne',type:'Parking central',kind:'parking',lat:45.766,lng:4.878,color:'#6d28d9',
+       detail:'83 PdV assignés · Split équilibré par volume'},
+      {ville:'Orléans',type:'Parking',kind:'parking',lat:47.903,lng:1.909,color:'#6d28d9',
+       detail:'82 PdV assignés · Split équilibré par volume',isNew:true},
+      {ville:'Nantes',type:'Usine de production',kind:'usine',lat:47.218,lng:-1.553,color:'#dc2626',
+       detail:'7 559 vhc/an · Takt 2 150 s · TRS 95%'},
+      {ville:'Metz',type:'Usine de production',kind:'usine',lat:49.119,lng:6.177,color:'#dc2626',
+       detail:'8 469 vhc/an · Takt 1 950 s · TRS 95%'},
+      {ville:'Le Havre',type:'Entrepôt sous douane',kind:'port',lat:49.494,lng:0.107,color:'#0891b2',
+       detail:'Import composants CN/US/UK · Export VN · A 3.6'},
+    ]
+  },
+  2:{
+    label:'S2 — Hub Tours',
+    badge:'S2 — Hub Tours · Fournisseurs EU directs · Plus de Le Havre',
+    items:[
+      {ville:'Villeurbanne',type:'Parking central',kind:'parking',lat:45.766,lng:4.878,color:'#6d28d9',
+       detail:'83 PdV assignés · Split équilibré'},
+      {ville:'Orléans',type:'Parking',kind:'parking',lat:47.903,lng:1.909,color:'#6d28d9',
+       detail:'82 PdV assignés · Split équilibré'},
+      {ville:'Nantes',type:'Usine de production',kind:'usine',lat:47.218,lng:-1.553,color:'#dc2626',
+       detail:'7 559 vhc/an · Fournisseurs EU en direct'},
+      {ville:'Metz',type:'Usine de production',kind:'usine',lat:49.119,lng:6.177,color:'#dc2626',
+       detail:'8 469 vhc/an · Fournisseurs EU en direct'},
+      {ville:'Tours',type:'Hub logistique',kind:'hub',lat:47.394,lng:0.686,color:'#0f766e',
+       detail:'Hub pièces réparation → 65 garages · A 10 · Corridors Ouest/Centre',isNew:true},
+    ]
+  },
+  3:{
+    label:'S3 — Sochaux',
+    badge:'S3 — +Usine Sochaux · Fournisseurs EU · 6 sources cartographiées · Hub Tours',
+    items:[
+      {ville:'Villeurbanne',type:'Parking central',kind:'parking',lat:45.766,lng:4.878,color:'#6d28d9',
+       detail:'83 PdV assignés · Split équilibré'},
+      {ville:'Orléans',type:'Parking',kind:'parking',lat:47.903,lng:1.909,color:'#6d28d9',
+       detail:'82 PdV assignés · Split équilibré'},
+      {ville:'Nantes',type:'Usine de production',kind:'usine',lat:47.218,lng:-1.553,color:'#dc2626',
+       detail:'120 MOD · 4 752 h/an · TRS 95%'},
+      {ville:'Metz',type:'Usine de production',kind:'usine',lat:49.119,lng:6.177,color:'#dc2626',
+       detail:'160 MOD · 4 829 h/an · TRS 95%'},
+      {ville:'Sochaux (TOTO-cars)',type:'Usine — Acquisition',kind:'sochaux',lat:47.512,lng:6.790,color:'#ea580c',
+       detail:'125 MOD · 4 346 h/an · TRS 90% · Acquisition en cours · Annexe 1 Mail DG',isNew:true},
+      {ville:'Tours',type:'Hub logistique',kind:'hub',lat:47.394,lng:0.686,color:'#0f766e',
+       detail:'Hub pièces réparation → 65 garages · A 10 · GEODIS'},
+    ]
+  }
+};
+
+/* ════════════════════════════════════════════════════════════
+   FLUX PAR SCÉNARIO
+════════════════════════════════════════════════════════════ */
+const FLOWS = {
+  0:[
+    // Flux amont : CN/US/GB → Le Havre → Usines + EU → Usines directement
+    // Fournisseurs CN → Le Havre
+    {f:[31.23,121.47],t:[49.494,0.107],col:'#dc2626',w:2,dash:'10,8',cls:'flow-slow',filter:null,tip:'Fournisseurs Chine (Shanghai) → Le Havre · FCL · 45j'},
+    // Fournisseurs US → Le Havre
+    {f:[40.71,-74.01],t:[49.494,0.107],col:'#1d4ed8',w:2,dash:'10,8',cls:'flow-slow',filter:null,tip:'Fournisseurs États-Unis (NYC) → Le Havre · FCL · 22j'},
+    // Fournisseurs GB → Le Havre
+    {f:[51.50,-0.12],t:[49.494,0.107],col:'#7c3aed',w:2,dash:'8,6',cls:'flow-slow',filter:null,tip:'Fournisseurs GB (Londres) → Le Havre · FTL · 3j'},
+    // Fournisseurs EU (DE+PL) → Nantes ET Metz
+    {f:[51.0,9.0],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Fournisseurs Europe (DE) → Nantes · LTL · 3j'},
+    {f:[51.0,9.0],t:[49.119,6.177], col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Fournisseurs Europe (DE) → Metz · LTL · 3j'},
+    {f:[52.2,20.0],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Fournisseurs Europe (PL) → Nantes · LTL · 6j'},
+    {f:[52.2,20.0],t:[49.119,6.177], col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Fournisseurs Europe (PL) → Metz · LTL · 6j'},
+    // Le Havre → Usines
+    {f:[49.494,0.107],t:[47.218,-1.553],col:'#f59e0b',w:2.5,dash:'12,6',cls:'',filter:null,tip:'Le Havre → Nantes · Matières premières (CN, US, UK)'},
+    {f:[49.494,0.107],t:[49.119,6.177], col:'#f59e0b',w:2.5,dash:'12,6',cls:'',filter:null,tip:'Le Havre → Metz · Matières premières (CN, US, UK)'},
+    // Véhicules : Usines → VBN
+    {f:[47.218,-1.553],t:[45.766,4.878],col:'#4f46e5',w:3,dash:'14,6',cls:'flow-fast',filter:null,tip:'Nantes → Villeurbanne'},
+    {f:[49.119,6.177], t:[45.766,4.878],col:'#4f46e5',w:3,dash:'14,6',cls:'flow-fast',filter:null,tip:'Metz → Villeurbanne'},
+    // Filiales + Importateurs depuis VBN
+    {f:[45.766,4.878],t:[39.470,-0.376],col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Valencia (ES)'},
+    {f:[45.766,4.878],t:[41.157,-8.629],col:'#7c3aed',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'VBN → Porto (PT)'},
+    {f:[45.766,4.878],t:[45.052,9.693], col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Piacenza (IT)'},
+    {f:[45.766,4.878],t:[48.203,13.074],col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Hart (AT)'},
+    {f:[45.766,4.878],t:[51.027,7.563], col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Gummersbach (DE)'},
+    {f:[45.766,4.878],t:[50.029,4.329], col:'#7c3aed',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'VBN → Baileux (BE)'},
+    {f:[45.766,4.878],t:[51.752,-1.258],col:'#7c3aed',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'VBN → Oxford (UK)'},
+    {f:[45.766,4.878],t:[59.378,10.786],col:'#7c3aed',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'VBN → Rygge (NO)'},
+  ],
+  1:[
+    // Flux amont : CN/US/GB → Le Havre → Usines + EU → Usines directement
+    // Fournisseurs CN → Le Havre
+    {f:[31.23,121.47],t:[49.494,0.107],col:'#dc2626',w:2,dash:'10,8',cls:'flow-slow',filter:null,tip:'Fournisseurs Chine (Shanghai) → Le Havre · FCL · 45j'},
+    // Fournisseurs US → Le Havre
+    {f:[40.71,-74.01],t:[49.494,0.107],col:'#1d4ed8',w:2,dash:'10,8',cls:'flow-slow',filter:null,tip:'Fournisseurs États-Unis (NYC) → Le Havre · FCL · 22j'},
+    // Fournisseurs GB → Le Havre
+    {f:[51.50,-0.12],t:[49.494,0.107],col:'#7c3aed',w:2,dash:'8,6',cls:'flow-slow',filter:null,tip:'Fournisseurs GB (Londres) → Le Havre · FTL · 3j'},
+    // Fournisseurs EU (DE+PL) → Nantes ET Metz
+    {f:[51.0,9.0],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Fournisseurs Europe (DE) → Nantes · LTL · 3j'},
+    {f:[51.0,9.0],t:[49.119,6.177], col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Fournisseurs Europe (DE) → Metz · LTL · 3j'},
+    {f:[52.2,20.0],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Fournisseurs Europe (PL) → Nantes · LTL · 6j'},
+    {f:[52.2,20.0],t:[49.119,6.177], col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Fournisseurs Europe (PL) → Metz · LTL · 6j'},
+    // Le Havre → Usines
+    {f:[49.494,0.107],t:[47.218,-1.553],col:'#f59e0b',w:2.5,dash:'12,6',cls:'',filter:null,tip:'Le Havre → Nantes · Matières premières'},
+    {f:[49.494,0.107],t:[49.119,6.177], col:'#f59e0b',w:2.5,dash:'12,6',cls:'',filter:null,tip:'Le Havre → Metz · Matières premières'},
+    // Véhicules : Usines → VBN + ORL
+    {f:[47.218,-1.553],t:[45.766,4.878],col:'#4f46e5',w:3,dash:'14,6',cls:'flow-fast',filter:null,tip:'Nantes → Villeurbanne'},
+    {f:[47.218,-1.553],t:[47.903,1.909],col:'#4f46e5',w:3,dash:'14,6',cls:'flow-fast',filter:null,tip:'Nantes → Orléans'},
+    {f:[49.119,6.177], t:[45.766,4.878],col:'#4f46e5',w:3,dash:'14,6',cls:'flow-fast',filter:null,tip:'Metz → Villeurbanne'},
+    {f:[49.119,6.177], t:[47.903,1.909],col:'#4f46e5',w:3,dash:'14,6',cls:'flow-fast',filter:null,tip:'Metz → Orléans'},
+    // Flux aval VBN → ES, PT, IT, AT
+    {f:[45.766,4.878],t:[39.470,-0.376],col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Valencia (Espagne) · Filiale'},
+    {f:[45.766,4.878],t:[41.157,-8.629],col:'#7c3aed',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'VBN → Porto (Portugal) · Importateur'},
+    {f:[45.766,4.878],t:[45.052,9.693], col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Piacenza (Italie) · Filiale'},
+    {f:[45.766,4.878],t:[48.203,13.074],col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Hart (Autriche) · Filiale'},
+    // Flux aval Orléans → DE, BE, UK, NO
+    {f:[47.903,1.909],t:[51.027,7.563], col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'Orléans → Gummersbach (Allemagne) · Filiale'},
+    {f:[47.903,1.909],t:[50.029,4.329], col:'#f97316',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'Orléans → Baileux (Belgique) · Importateur'},
+    {f:[47.903,1.909],t:[51.752,-1.258],col:'#f97316',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'Orléans → Oxford (UK) · Importateur'},
+    {f:[47.903,1.909],t:[59.378,10.786],col:'#f97316',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'Orléans → Rygge (Norvège) · Importateur'},
+  ],
+  2:[
+    // Fournisseurs EU → Nantes + Metz (chacun livre les 2 usines)
+    {f:[47.654,9.477],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'ZF Group (Allemagne) → Nantes'},
+    {f:[47.654,9.477],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'ZF Group (Allemagne) → Metz'},
+    {f:[49.573,10.873],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Schaeffler (Allemagne) → Nantes'},
+    {f:[49.573,10.873],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Schaeffler (Allemagne) → Metz'},
+    {f:[52.237,21.017],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Lear Corporation (Pologne) → Nantes'},
+    {f:[52.237,21.017],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Lear Corporation (Pologne) → Metz'},
+    {f:[52.406,16.925],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Habitacle PL (Pologne) → Nantes'},
+    {f:[52.406,16.925],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Habitacle PL (Pologne) → Metz'},
+    {f:[48.783,9.183],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Mahle (Allemagne) → Nantes'},
+    {f:[48.783,9.183],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Mahle (Allemagne) → Metz'},
+    {f:[50.11,8.682],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'FCA / CNSHA (Allemagne) → Nantes'},
+    {f:[50.11,8.682],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'FCA / CNSHA (Allemagne) → Metz'},
+    // Véhicules : Usines → VBN + ORL
+    {f:[47.218,-1.553],t:[45.766,4.878],col:'#4f46e5',w:3,dash:'14,6',cls:'flow-fast',filter:null,tip:'Nantes → Villeurbanne'},
+    {f:[47.218,-1.553],t:[47.903,1.909],col:'#4f46e5',w:3,dash:'14,6',cls:'flow-fast',filter:null,tip:'Nantes → Orléans'},
+    {f:[49.119,6.177], t:[45.766,4.878],col:'#4f46e5',w:3,dash:'14,6',cls:'flow-fast',filter:null,tip:'Metz → Villeurbanne'},
+    {f:[49.119,6.177], t:[47.903,1.909],col:'#4f46e5',w:3,dash:'14,6',cls:'flow-fast',filter:null,tip:'Metz → Orléans'},
+    // Flux aval VBN → ES, PT, IT, AT
+    {f:[45.766,4.878],t:[39.470,-0.376],col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Valencia (Espagne) · Filiale'},
+    {f:[45.766,4.878],t:[41.157,-8.629],col:'#7c3aed',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'VBN → Porto (Portugal) · Importateur'},
+    {f:[45.766,4.878],t:[45.052,9.693], col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Piacenza (Italie) · Filiale'},
+    {f:[45.766,4.878],t:[48.203,13.074],col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Hart (Autriche) · Filiale'},
+    // Flux aval Orléans → DE, BE, UK, NO
+    {f:[47.903,1.909],t:[51.027,7.563], col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'Orléans → Gummersbach (Allemagne) · Filiale'},
+    {f:[47.903,1.909],t:[50.029,4.329], col:'#f97316',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'Orléans → Baileux (Belgique) · Importateur'},
+    {f:[47.903,1.909],t:[51.752,-1.258],col:'#f97316',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'Orléans → Oxford (UK) · Importateur'},
+    {f:[47.903,1.909],t:[59.378,10.786],col:'#f97316',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'Orléans → Rygge (Norvège) · Importateur'},
+  ],
+  3:[
+    // Fournisseurs EU → Nantes + Metz + Sochaux (chacun livre les 3 usines)
+    {f:[47.654,9.477],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'ZF Group (Allemagne) → Nantes'},
+    {f:[47.654,9.477],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'ZF Group (Allemagne) → Metz'},
+    {f:[47.654,9.477],t:[47.512,6.79],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'ZF Group (Allemagne) → Sochaux'},
+    {f:[49.573,10.873],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Schaeffler (Allemagne) → Nantes'},
+    {f:[49.573,10.873],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Schaeffler (Allemagne) → Metz'},
+    {f:[49.573,10.873],t:[47.512,6.79],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Schaeffler (Allemagne) → Sochaux'},
+    {f:[52.237,21.017],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Lear Corporation (Pologne) → Nantes'},
+    {f:[52.237,21.017],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Lear Corporation (Pologne) → Metz'},
+    {f:[52.237,21.017],t:[47.512,6.79],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Lear Corporation (Pologne) → Sochaux'},
+    {f:[52.406,16.925],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Habitacle PL (Pologne) → Nantes'},
+    {f:[52.406,16.925],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Habitacle PL (Pologne) → Metz'},
+    {f:[52.406,16.925],t:[47.512,6.79],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Habitacle PL (Pologne) → Sochaux'},
+    {f:[48.783,9.183],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Mahle (Allemagne) → Nantes'},
+    {f:[48.783,9.183],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Mahle (Allemagne) → Metz'},
+    {f:[48.783,9.183],t:[47.512,6.79],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'Mahle (Allemagne) → Sochaux'},
+    {f:[50.11,8.682],t:[47.218,-1.553],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'FCA / CNSHA (Allemagne) → Nantes'},
+    {f:[50.11,8.682],t:[49.119,6.177],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'FCA / CNSHA (Allemagne) → Metz'},
+    {f:[50.11,8.682],t:[47.512,6.79],col:'#0284c7',w:1.8,dash:'8,6',cls:'flow-slow',filter:null,tip:'FCA / CNSHA (Allemagne) → Sochaux'},
+    // Véhicules : 3 Usines → VBN + ORL
+    {f:[47.218,-1.553],t:[45.766,4.878],col:'#4f46e5',w:2.5,dash:'14,6',cls:'flow-fast',filter:null,tip:'Nantes → Villeurbanne'},
+    {f:[47.218,-1.553],t:[47.903,1.909],col:'#4f46e5',w:2.5,dash:'14,6',cls:'flow-fast',filter:null,tip:'Nantes → Orléans'},
+    {f:[49.119,6.177], t:[45.766,4.878],col:'#4f46e5',w:2.5,dash:'14,6',cls:'flow-fast',filter:null,tip:'Metz → Villeurbanne'},
+    {f:[49.119,6.177], t:[47.903,1.909],col:'#4f46e5',w:2.5,dash:'14,6',cls:'flow-fast',filter:null,tip:'Metz → Orléans'},
+    {f:[47.512,6.790], t:[45.766,4.878],col:'#ea580c',w:2.5,dash:'14,6',cls:'flow-fast',filter:null,tip:'Sochaux → Villeurbanne'},
+    {f:[47.512,6.790], t:[47.903,1.909],col:'#ea580c',w:2.5,dash:'14,6',cls:'flow-fast',filter:null,tip:'Sochaux → Orléans'},
+    // Flux aval VBN → ES, PT, IT, AT
+    {f:[45.766,4.878],t:[39.470,-0.376],col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Valencia (Espagne) · Filiale'},
+    {f:[45.766,4.878],t:[41.157,-8.629],col:'#7c3aed',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'VBN → Porto (Portugal) · Importateur'},
+    {f:[45.766,4.878],t:[45.052,9.693], col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Piacenza (Italie) · Filiale'},
+    {f:[45.766,4.878],t:[48.203,13.074],col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'VBN → Hart (Autriche) · Filiale'},
+    // Flux aval Orléans → DE, BE, UK, NO
+    {f:[47.903,1.909],t:[51.027,7.563], col:'#db2777',w:2.5,dash:'10,5',cls:'',filter:'Filiales',    tip:'Orléans → Gummersbach (Allemagne) · Filiale'},
+    {f:[47.903,1.909],t:[50.029,4.329], col:'#f97316',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'Orléans → Baileux (Belgique) · Importateur'},
+    {f:[47.903,1.909],t:[51.752,-1.258],col:'#f97316',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'Orléans → Oxford (UK) · Importateur'},
+    {f:[47.903,1.909],t:[59.378,10.786],col:'#f97316',w:2.5,dash:'10,5',cls:'',filter:'Importateurs',tip:'Orléans → Rygge (Norvège) · Importateur'},
+  ]
+};
+/* ════════════════════════════════════════════════════════════
+   ÉTAT
+════════════════════════════════════════════════════════════ */
+let activeF  = new Set(['Points de vente','Garages','Filiales','Importateurs']);
+let scenario = 0;
+let ptM=[], scM=[], flowLines=[];
+
+/* MAP */
+const map = L.map('map',{zoomControl:true}).setView([46.5,3.5],5);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+  {attribution:'© CartoDB',maxZoom:19}).addTo(map);
+
+/* BEZIER */
+function bezier(from,to,steps){
+  var mx=(from[0]+to[0])/2,my=(from[1]+to[1])/2;
+  var dx=to[0]-from[0],dy=to[1]-from[1];
+  var d=Math.sqrt(dx*dx+dy*dy)||1,k=d*.22;
+  var cx=mx-dy/d*k,cy=my+dx/d*k,pts=[];
+  for(var i=0;i<=steps;i++){
+    var u=i/steps;
+    pts.push([(1-u)*(1-u)*from[0]+2*(1-u)*u*cx+u*u*to[0],
+              (1-u)*(1-u)*from[1]+2*(1-u)*u*cy+u*u*to[1]]);
+  }
+  return pts;
+}
+
+/* RENDER POINTS */
+function render(){
+  ptM.forEach(function(m){map.removeLayer(m);}); ptM=[];
+  // Build lookup sets with rounded keys (3 decimals) to avoid float precision issues
+  function rk(la,lo){return Math.round(la*1000)+','+Math.round(lo*1000);}
+  var vbnSet=new Set(PDV_VBN.map(function(c){return rk(c[0],c[1]);}));
+  var orlSet=new Set(PDV_ORL.map(function(c){return rk(c[0],c[1]);}));
+  ['Garages','Importateurs','Points de vente','Filiales'].forEach(function(ent){
+    if(!activeF.has(ent)) return;
+    POINTS.filter(function(p){return p.entite===ent&&p.la;}).forEach(function(p){
+      var has=p.pct>0, r=has?Math.max(5,Math.min(32,Math.sqrt(p.pct*130000))):3.5;
+      // Colorier les cercles PdV selon le parking assigné (S1/S2/S3 uniquement)
+      var col=p.color;
+      if(ent==='Points de vente'&&scenario>=1){
+        var key=rk(p.la,p.lo);
+        if(vbnSet.has(key))      col='#2563eb';  // Villeurbanne → bleu
+        else if(orlSet.has(key)) col='#f97316';  // Orléans → orange
+      }
+      var m=L.circleMarker([p.la,p.lo],{radius:r,color:col,weight:1.5,
+        fillColor:col,fillOpacity:has?.65:.14,opacity:has?1:.4});
+      var parkLabel='';
+      if(ent==='Points de vente'&&scenario>=1){
+        var key2=rk(p.la,p.lo);
+        if(vbnSet.has(key2))      parkLabel='<div style="font-size:.62rem;font-weight:600;color:#2563eb;margin-bottom:.08rem">◆ Parking Villeurbanne</div>';
+        else if(orlSet.has(key2)) parkLabel='<div style="font-size:.62rem;font-weight:600;color:#f97316;margin-bottom:.08rem">◆ Parking Orléans</div>';
+      }
+      m.bindTooltip(has
+        ?'<div class="tt-h">'+p.ville+'</div>'+parkLabel+'<div class="tt-s">'+p.pays+' · '+p.entite+'</div><div style="font-weight:700;color:'+col+'">'+(p.pct*100).toFixed(2)+'%</div>'
+        :'<div class="tt-h">'+p.ville+'</div>'+parkLabel+'<div class="tt-s">'+p.pays+' · '+p.entite+'</div>',
+        {direction:'top',offset:[0,-4]});
+      m.addTo(map); ptM.push(m);
+    });
+  });
+}
+
+/* RENDU FOURNISSEURS EU (S3) */
+var feuMarkers=[];
+function renderFEU(){
+  feuMarkers.forEach(function(m){map.removeLayer(m);}); feuMarkers=[];
+
+  /* S0 / S1 : fournisseurs amont CN, US, GB + EU générique */
+  if(scenario===0||scenario===1){
+    /* Fournisseurs overseas (vers Le Havre) */
+    var overseas=[
+      {lat:31.23,lng:121.47,label:'🇨🇳',nom:'Fournisseurs Chine',
+       detail:'FCA CNSHA/CNNGB · FCL · 45j · paiement 90j<br>Organes liaison sol : 4 fourn. · 9% FCL',color:'#dc2626'},
+      {lat:40.71,lng:-74.01,label:'🇺🇸',nom:'Fournisseurs États-Unis',
+       detail:'USNYC · habitacle/finition cuir · FCL<br>2 fourn. inclus 14% habitacle · 22j · paiement 90j',color:'#1d4ed8'},
+      {lat:51.50,lng:-0.12, label:'🇬🇧',nom:'Fournisseurs Grande-Bretagne',
+       detail:'Carrosserie GB · 1 fourn. · 43% poids appro · FTL · 3j · paiement 60j',color:'#7c3aed'},
+    ];
+    overseas.forEach(function(f){
+      var ico=mkIco(
+        '<div style="background:'+f.color+';width:30px;height:30px;border-radius:8px;'+
+        'display:flex;align-items:center;justify-content:center;'+
+        'border:2px solid white;font-size:1.1rem;'+
+        'box-shadow:0 2px 10px rgba(0,0,0,.28)">'+f.label+'</div>',30);
+      var m=L.marker([f.lat,f.lng],{icon:ico,zIndexOffset:200});
+      m.bindTooltip(
+        '<div class="tt-h" style="color:'+f.color+'">'+f.nom+'</div>'+
+        '<div class="tt-d">'+f.detail+'</div>',
+        {direction:'top',maxWidth:280});
+      m.addTo(map); feuMarkers.push(m);
+    });
+    /* Fournisseurs Europe (DE + PL) */
+    [{lat:51.0,lng:9.0,nom:'Fournisseurs Europe — Allemagne',
+      detail:'Mesure/diagnostic/réparation · 2 fourn. · 6% LTL · 3j · EDI · pmt 45j<br>Habitacle PL · 3 fourn. LTL · 6j'},
+     {lat:52.2,lng:20.0,nom:'Fournisseurs Europe — Pologne',
+      detail:'Habitacle PL · 3 fourn. · LTL · 6j · EDI · pmt 60j'}
+    ].forEach(function(f){
+      var ico=mkIco(
+        '<div style="background:#0284c7;width:26px;height:26px;border-radius:50%;'+
+        'display:flex;align-items:center;justify-content:center;'+
+        'border:2px solid white;font-size:.62rem;color:white;font-weight:700;'+
+        'box-shadow:0 2px 8px rgba(2,132,199,.4)">EU</div>',26);
+      var m=L.marker([f.lat,f.lng],{icon:ico,zIndexOffset:200});
+      m.bindTooltip(
+        '<div class="tt-h" style="color:#0284c7">'+f.nom+'</div>'+
+        '<div class="tt-d">'+f.detail+'</div>',
+        {direction:'top',maxWidth:260});
+      m.addTo(map); feuMarkers.push(m);
+    });
+  }
+
+  /* S2 / S3 : fournisseurs EU nommés */
+  if(scenario===2||scenario===3){
+    FOURNISSEURS_EU.forEach(function(f){
+      var ico=mkIco(
+        '<div style="background:#0284c7;width:26px;height:26px;border-radius:50%;'+
+        'display:flex;align-items:center;justify-content:center;'+
+        'border:2px solid white;font-size:.62rem;color:white;font-weight:700;'+
+        'box-shadow:0 2px 8px rgba(2,132,199,.4)">EU</div>',26);
+      var m=L.marker([f.lat,f.lng],{icon:ico,zIndexOffset:300});
+      m.bindTooltip(
+        '<div class="tt-h" style="color:#0284c7">'+f.nom+'</div>'+
+        '<div class="tt-s">'+f.pays+'</div><div class="tt-d">'+f.detail+'</div>',
+        {direction:'top',maxWidth:260});
+      m.addTo(map); feuMarkers.push(m);
+    });
+  }
+}
+
+/* RENDER FLOWS */
+function renderFlows(){
+  flowLines.forEach(function(l){map.removeLayer(l);}); flowLines=[];
+
+  var flows=(FLOWS[scenario]||[]).filter(function(f){
+    return f.filter===null||f.filter===undefined||activeF.has(f.filter);
+  });
+  flows.forEach(function(f){
+    var pts=bezier(f.f,f.t,40);
+    var line=L.polyline(pts,{color:f.col,weight:f.w,opacity:.85,
+      dashArray:f.dash,className:'flow-line '+f.cls});
+    line.bindTooltip('<div class="tt-h" style="color:'+f.col+'">'+f.tip+'</div>',
+      {sticky:true,direction:'top'});
+    line.addTo(map); flowLines.push(line);
+  });
+
+  /* Flux Points de vente individuels */
+  if(activeF.has('Points de vente')){
+    if(scenario===0){
+      PDV_ALL.forEach(function(g){
+        flowLines.push(L.polyline(bezier([45.766,4.878],g,14),
+          {color:'#2563eb',weight:1,opacity:.35,dashArray:'7,5',
+           className:'flow-line flow-gar'}).addTo(map));
+      });
+    } else {
+      PDV_VBN.forEach(function(g){
+        flowLines.push(L.polyline(bezier([45.766,4.878],g,14),
+          {color:'#2563eb',weight:1,opacity:.4,dashArray:'7,5',
+           className:'flow-line flow-gar'}).addTo(map));
+      });
+      PDV_ORL.forEach(function(g){
+        flowLines.push(L.polyline(bezier([47.903,1.909],g,14),
+          {color:'#f97316',weight:1,opacity:.45,dashArray:'7,5',
+           className:'flow-line flow-gar'}).addTo(map));
+      });
+    }
+  }
+
+  /* Flux garages */
+  if(activeF.has('Garages')){
+    var srcs=(scenario===2||scenario===3)?[[47.394,0.686]]:[[47.218,-1.553],[49.119,6.177]];
+    srcs.forEach(function(src){
+      GARAGES.forEach(function(g){
+        flowLines.push(L.polyline(bezier(src,g,18),
+          {color:'#059669',weight:1.1,opacity:.5,dashArray:'6,5',
+           className:'flow-line flow-gar'}).addTo(map));
+      });
+    });
+  }
+}
+
+/* MARQUEURS */
+function mkIco(h,s){return L.divIcon({html:h,iconSize:[s,s],iconAnchor:[s/2,s/2],className:''});}
+function renderScenario(){
+  scM.forEach(function(m){map.removeLayer(m);}); scM=[];
+(SCENARIOS[scenario].items||[]).forEach(function(it){
+
+    var ico;
+    if(it.kind==='hub'){
+      ico=mkIco('<div style="background:'+it.color+';width:40px;height:40px;border-radius:8px;transform:rotate(45deg);display:flex;align-items:center;justify-content:center;border:2.5px solid white;box-shadow:0 0 20px '+it.color+'55,0 4px 12px rgba(0,0,0,.2)"><span style="transform:rotate(-45deg);color:white;font-family:monospace;font-size:7px;font-weight:700">HUB</span></div>',40);
+    } else if(it.kind==='sochaux'){
+      ico=mkIco('<div style="background:'+it.color+';width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;border:3px dashed rgba(255,255,255,.9);font-size:.75rem;box-shadow:0 0 16px '+it.color+'66,0 3px 10px rgba(0,0,0,.2)">🏗</div>',32);
+    } else if(it.kind==='usine'){
+      ico=mkIco('<div style="background:'+it.color+';width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2.5px solid white;font-size:.75rem;box-shadow:0 3px 10px rgba(0,0,0,.2)">🏭</div>',30);
+    } else if(it.kind==='port'){
+      ico=mkIco('<div style="background:'+it.color+';width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;border:2.5px solid white;font-size:.75rem;box-shadow:0 3px 10px rgba(0,0,0,.2)">⚓</div>',30);
+    } else {
+      var ring=it.isNew?'border:3px solid #f59e0b':'border:2.5px solid white';
+      var glow=it.isNew?'box-shadow:0 0 16px #f59e0b66,0 3px 10px rgba(0,0,0,.2)':'box-shadow:0 3px 10px rgba(0,0,0,.18)';
+      ico=mkIco('<div style="background:'+it.color+';width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;'+ring+';'+glow+';color:white;font-family:monospace;font-size:.85rem;font-weight:700">P</div>',32);
+    }
+    var labels={parking:'Parking',hub:'Hub logistique',usine:'Usine',port:'Entrepôt'};
+    var m2=L.marker([it.lat,it.lng],{icon:ico,zIndexOffset:700});
+    m2.bindTooltip(
+      '<div class="tt-h">'+(labels[it.kind]||it.kind)+' — '+it.ville+'</div>'+
+      (it.isNew?'<div style="color:#7c3aed;font-size:.65rem;font-weight:600;margin-bottom:.08rem">◆ Nouveau dans ce scénario</div>':'')+
+      '<div class="tt-s">'+it.type+'</div><div class="tt-d">'+it.detail+'</div>',
+      {direction:'top',maxWidth:250});
+    m2.addTo(map); scM.push(m2);
+  });
+}
+
+/* SET SCENARIO */
+function setScenario(s){
+  scenario=s;
+  [0,1,2,3].forEach(function(i){
+    var hb=document.getElementById('hbtn-s'+i); if(hb) hb.classList.toggle('active',i===s);
+  });
+  document.getElementById('psh').textContent='Éléments — '+SCENARIOS[s].label;
+  document.getElementById('badge-txt').textContent=SCENARIOS[s].badge;
+  buildPList(); renderScenario(); renderFEU(); render(); renderFlows();
+}
+
+/* FILTRES */
+function toggleF(ent,id,color){
+  var btn=document.getElementById(id), ck=btn.querySelector('.fbck');
+  if(activeF.has(ent)){
+    activeF.delete(ent); btn.classList.replace('on','off');
+    ck.style.background='var(--line)'; ck.style.color='var(--muted)'; ck.textContent='';
+  } else {
+    activeF.add(ent); btn.classList.replace('off','on');
+    ck.style.background=color; ck.style.color='white'; ck.textContent='✓';
+  }
+  render(); renderFlows();
+}
+
+/* SIDEBAR */
+function buildPList(){
+  var icons={parking:{bg:'#6d28d9'},hub:{bg:'#0f766e'},usine:{bg:'#dc2626'},port:{bg:'#0891b2'}};
+  document.getElementById('plist').innerHTML=
+    (SCENARIOS[scenario].items||[]).map(function(it){
+      var ic=icons[it.kind]||icons.parking;
+      var inner=it.kind==='hub'?'<span style="transform:rotate(-45deg);display:block">H</span>':
+                it.kind==='usine'?'🏭':it.kind==='port'?'⚓':'P';
+      var zoom={parking:11,hub:9,usine:11,port:11}[it.kind]||10;
+      var badge=it.isNew?'<span class="bnew">Nouveau</span>':
+                it.kind==='hub'?'<span class="bhub">Hub</span>':
+                it.kind==='usine'?'<span class="busine">Usine</span>':
+                it.kind==='port'?'<span class="bport">Port</span>':'';
+      return '<div class="pitem" onclick="map.flyTo(['+it.lat+','+it.lng+'],'+zoom+',{animate:true})">'+
+        '<div class="pico" style="background:'+ic.bg+';border-radius:'+(it.kind==='hub'?'6px':'50%')+
+        ';width:28px;height:28px;display:flex;align-items:center;justify-content:center;'+
+        'color:white;font-family:monospace;font-size:.75rem;font-weight:700;flex-shrink:0;'+
+        (it.kind==='hub'?'transform:rotate(45deg)':'')+'">'+'<span style="'+(it.kind==='hub'?'transform:rotate(-45deg);display:block':'')+'">'+ inner+'</span></div>'+
+        '<div style="flex:1;min-width:0"><div class="pn">'+it.ville+'</div><div class="pt">'+it.type+'</div></div>'+
+        badge+'</div>';
+    }).join('');
+}
+
+function buildTable(){
+  var rows=POINTS.filter(function(p){return p.pct>0;}).sort(function(a,b){return b.pct-a.pct;});
+  document.getElementById('dtbody').innerHTML=rows.map(function(p){
+    return '<tr onclick="map.flyTo(['+p.la+','+p.lo+'],10,{animate:true})">'+
+      '<td><span class="dot" style="background:'+p.color+'"></span>'+p.ville+'</td>'+
+      '<td style="color:var(--muted)">'+p.entite.replace('Points de vente','PdV')+'</td>'+
+      '<td><span style="font-family:monospace;font-weight:700;color:'+p.color+'">'+(p.pct*100).toFixed(2)+'%</span></td>'+
+      '</tr>';
+  }).join('');
+}
+
+/* INIT */
+buildPList(); buildTable(); renderScenario(); renderFEU(); render(); renderFlows();
+</script>
+</body>
+</html>
